@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 
 import {
   createGlowField,
-  glowFalloff,
   mixDotColor,
   parseHexColor,
 } from '../projects/_landing/glow.js';
@@ -21,7 +20,6 @@ function createField(overrides = {}) {
     cols: 20,
     rows: 20,
     cell: 6,
-    radius: 18,
     halfLifeMs: 500,
     ...overrides,
   });
@@ -31,115 +29,174 @@ function indexOf(col, row, cols = 20) {
   return row * cols + col;
 }
 
-test('the dot under the pointer glows at full strength', () => {
+// Der Zeiger berührt einen Punkt, ohne sich zu bewegen.
+function point(x, y) {
+  return { from: { x, y }, to: { x, y } };
+}
+
+// Der Zeiger zieht in einem Zeitschritt von (x1, y1) nach (x2, y2).
+function stroke(x1, y1, x2, y2) {
+  return { from: { x: x1, y: y1 }, to: { x: x2, y: y2 } };
+}
+
+test('the dot the pointer touches glows at full strength', () => {
   const field = createField();
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
+  field.step({ dtMs: 0, segments: [point(60, 60)] });
   assert.equal(field.glowAt(indexOf(10, 10)), 1);
 });
 
-test('a dot outside the radius does not glow', () => {
+test('a touch lights exactly one dot: the nearest one', () => {
   const field = createField();
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
-  // 4 Punkte = 24 px entfernt, der Radius ist 18 px.
-  assert.equal(field.glowAt(indexOf(14, 10)), 0);
-  assert.equal(field.glowAt(indexOf(10, 14)), 0);
+  const changed = field.step({ dtMs: 0, segments: [point(62, 58)] });
+  assert.deepEqual(changed, [indexOf(10, 10)]);
+  assert.equal(field.glowAt(indexOf(11, 10)), 0);
+  assert.equal(field.glowAt(indexOf(10, 9)), 0);
 });
 
-test('the glow gets weaker towards the edge of the radius', () => {
+test('a fast stroke lights every dot along its path, not only the two ends', () => {
   const field = createField();
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
-  const centre = field.glowAt(indexOf(10, 10));
-  const near = field.glowAt(indexOf(11, 10));
-  const far = field.glowAt(indexOf(12, 10));
-  assert.ok(centre >= near, 'centre is at least as bright as its neighbour');
-  assert.ok(near > far, 'a nearer dot glows more than a farther one');
-  assert.ok(far > 0, 'a dot inside the radius still glows');
+  field.step({ dtMs: 0, segments: [stroke(30, 60, 90, 60)] });
+  for (let col = 5; col <= 15; col += 1) {
+    assert.equal(field.glowAt(indexOf(col, 10)), 1, `dot in column ${col} is lit`);
+  }
 });
 
-test('glowFalloff is 1 at the pointer and 0 from the radius outwards', () => {
-  assert.equal(glowFalloff(0, 18), 1);
-  assert.equal(glowFalloff(18, 18), 0);
-  assert.equal(glowFalloff(40, 18), 0);
+test('the trail is one dot thin: the rows beside the path stay dark', () => {
+  const field = createField();
+  field.step({ dtMs: 0, segments: [stroke(30, 60, 90, 60)] });
+  for (let col = 5; col <= 15; col += 1) {
+    assert.equal(field.glowAt(indexOf(col, 9)), 0, `dot above column ${col} is dark`);
+    assert.equal(field.glowAt(indexOf(col, 11)), 0, `dot below column ${col} is dark`);
+  }
 });
 
-test('after the pointer leaves, the glow halves once per half-life', () => {
+test('the trail ends where the stroke ends', () => {
+  const field = createField();
+  field.step({ dtMs: 0, segments: [stroke(30, 60, 90, 60)] });
+  assert.equal(field.glowAt(indexOf(3, 10)), 0);
+  assert.equal(field.glowAt(indexOf(17, 10)), 0);
+});
+
+test('a diagonal stroke leaves an unbroken trail', () => {
+  const field = createField();
+  field.step({ dtMs: 0, segments: [stroke(30, 30, 90, 90)] });
+  for (let step = 5; step <= 15; step += 1) {
+    assert.equal(field.glowAt(indexOf(step, step)), 1, `dot (${step}, ${step}) is lit`);
+  }
+  assert.equal(field.glowAt(indexOf(5, 15)), 0, 'the opposite corner of the box stays dark');
+});
+
+test('a horizontal stroke lights one dot per column, also when it runs between two rows', () => {
+  const field = createField();
+  const changed = field.step({ dtMs: 0, segments: [stroke(30, 62, 90, 62)] });
+  assert.equal(changed.length, 11);
+  for (let col = 5; col <= 15; col += 1) {
+    assert.equal(field.glowAt(indexOf(col, 10)), 1);
+  }
+});
+
+test('a slanted stroke lights exactly one dot per column, never a thicker step', () => {
+  const field = createField();
+  // 10 Spalten nach rechts, 4 Zeilen nach unten.
+  const changed = field.step({ dtMs: 0, segments: [stroke(30, 30, 90, 54)] });
+  assert.equal(changed.length, 11);
+  for (let col = 5; col <= 15; col += 1) {
+    let lit = 0;
+    for (let row = 0; row < 20; row += 1) {
+      if (field.glowAt(indexOf(col, row)) > 0) lit += 1;
+    }
+    assert.equal(lit, 1, `column ${col} has one lit dot`);
+  }
+});
+
+test('a steep stroke lights exactly one dot per row', () => {
+  const field = createField();
+  const changed = field.step({ dtMs: 0, segments: [stroke(30, 90, 54, 30)] });
+  assert.equal(changed.length, 11);
+  assert.equal(field.glowAt(indexOf(5, 15)), 1);
+  assert.equal(field.glowAt(indexOf(9, 5)), 1);
+});
+
+test('several strokes in one step are all drawn', () => {
+  const field = createField();
+  field.step({ dtMs: 0, segments: [stroke(30, 30, 60, 30), stroke(60, 30, 60, 60)] });
+  assert.equal(field.glowAt(indexOf(7, 5)), 1);
+  assert.equal(field.glowAt(indexOf(10, 8)), 1);
+});
+
+test('the glow halves once per half-life', () => {
   const field = createField({ halfLifeMs: 500 });
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
-  field.step({ dtMs: 500, pointer: null });
+  field.step({ dtMs: 0, segments: [point(60, 60)] });
+  field.step({ dtMs: 500 });
   assert.ok(Math.abs(field.glowAt(indexOf(10, 10)) - 0.5) < 1e-9);
-  field.step({ dtMs: 500, pointer: null });
+  field.step({ dtMs: 500 });
   assert.ok(Math.abs(field.glowAt(indexOf(10, 10)) - 0.25) < 1e-9);
 });
 
 test('the glow ends at exactly zero and the field becomes idle again', () => {
   const field = createField({ halfLifeMs: 500 });
   assert.equal(field.isIdle(), true);
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
+  field.step({ dtMs: 0, segments: [point(60, 60)] });
   assert.equal(field.isIdle(), false);
   for (let i = 0; i < 40; i += 1) {
-    field.step({ dtMs: 500, pointer: null });
+    field.step({ dtMs: 500 });
   }
   assert.equal(field.glowAt(indexOf(10, 10)), 0);
   assert.equal(field.isIdle(), true);
 });
 
-test('a dot stays fully lit for as long as the pointer rests on it', () => {
-  const field = createField({ halfLifeMs: 500 });
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
-  field.step({ dtMs: 2000, pointer: { x: 60, y: 60 } });
-  assert.equal(field.glowAt(indexOf(10, 10)), 1);
-});
-
 test('when the pointer moves on, the old spot fades while the new one lights up', () => {
   const field = createField({ halfLifeMs: 500 });
-  field.step({ dtMs: 0, pointer: { x: 30, y: 60 } });
-  field.step({ dtMs: 500, pointer: { x: 90, y: 60 } });
+  field.step({ dtMs: 0, segments: [point(30, 60)] });
+  field.step({ dtMs: 500, segments: [point(90, 60)] });
   assert.ok(Math.abs(field.glowAt(indexOf(5, 10)) - 0.5) < 1e-9, 'old spot is fading');
   assert.equal(field.glowAt(indexOf(15, 10)), 1, 'new spot is lit');
 });
 
+test('crossing a fading trail lights it up again', () => {
+  const field = createField({ halfLifeMs: 500 });
+  field.step({ dtMs: 0, segments: [point(60, 60)] });
+  field.step({ dtMs: 500, segments: [point(60, 60)] });
+  assert.equal(field.glowAt(indexOf(10, 10)), 1);
+});
+
 test('step reports exactly the dots whose glow changed, so only those are redrawn', () => {
   const field = createField({ halfLifeMs: 500 });
-  const lit = field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
+  const lit = field.step({ dtMs: 0, segments: [point(60, 60)] });
   assert.ok(lit.includes(indexOf(10, 10)), 'newly lit dot is reported');
-  assert.ok(!lit.includes(indexOf(14, 10)), 'untouched dot is not reported');
+  assert.ok(!lit.includes(indexOf(11, 10)), 'untouched dot is not reported');
 
-  const resting = field.step({ dtMs: 16, pointer: { x: 60, y: 60 } });
-  assert.deepEqual(resting, [], 'a resting pointer changes nothing');
-
-  const fading = field.step({ dtMs: 16, pointer: null });
+  const fading = field.step({ dtMs: 16 });
   assert.ok(fading.includes(indexOf(10, 10)), 'fading dot is reported');
+  assert.equal(new Set(fading).size, fading.length, 'no dot is reported twice');
 });
 
 test('the dot that reaches zero is reported once more, so it is redrawn grey', () => {
   const field = createField({ halfLifeMs: 500 });
-  field.step({ dtMs: 0, pointer: { x: 60, y: 60 } });
+  field.step({ dtMs: 0, segments: [point(60, 60)] });
   let last = [];
   for (let i = 0; i < 40 && !field.isIdle(); i += 1) {
-    last = field.step({ dtMs: 500, pointer: null });
+    last = field.step({ dtMs: 500 });
   }
   assert.equal(field.isIdle(), true);
   assert.ok(last.includes(indexOf(10, 10)));
-  assert.deepEqual(field.step({ dtMs: 500, pointer: null }), []);
+  assert.deepEqual(field.step({ dtMs: 500 }), []);
 });
 
-test('a pointer outside the raster lights nothing and does not throw', () => {
+test('a stroke outside the raster lights nothing and does not throw', () => {
   const field = createField();
-  const changed = field.step({ dtMs: 0, pointer: { x: -500, y: 9000 } });
+  const changed = field.step({ dtMs: 0, segments: [stroke(-500, 9000, -400, 9100)] });
   assert.deepEqual(changed, []);
   assert.equal(field.isIdle(), true);
 });
 
-test('a pointer at the corner only lights dots that exist', () => {
+test('a stroke that leaves the raster only lights dots that exist', () => {
   const field = createField();
-  const changed = field.step({ dtMs: 0, pointer: { x: 0, y: 0 } });
-  assert.equal(field.glowAt(indexOf(0, 0)), 1);
-  for (const index of changed) {
-    assert.ok(index >= 0 && index < 400, `index ${index} is inside the raster`);
-  }
-  // Kein Umbruch auf die gegenüberliegende Seite.
-  assert.equal(field.glowAt(indexOf(19, 0)), 0);
-  assert.equal(field.glowAt(indexOf(0, 19)), 0);
+  // Zeile 2, von Spalte 17 bis weit über den rechten Rand (20 Spalten).
+  const changed = field.step({ dtMs: 0, segments: [stroke(102, 12, 300, 12)] });
+  assert.deepEqual(changed.sort((a, b) => a - b), [indexOf(17, 2), indexOf(18, 2), indexOf(19, 2)]);
+  // Kein Umbruch in die nächste Zeile.
+  assert.equal(field.glowAt(indexOf(0, 3)), 0);
 });
 
 test('without glow a dot keeps its grey', () => {

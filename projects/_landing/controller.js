@@ -9,9 +9,13 @@ const DOT_GAP = 0;
 const DEBUG_VEC = false;
 const TWO_PI = Math.PI * 2;
 
-// Maus-Leuchten: Radius um den Zeiger in Pixeln und Halbwertszeit des Abklingens.
-const GLOW_RADIUS = 36;
+// Mausspur (wie ein Kondensstreifen, einen Punkt breit): Halbwertszeit des
+// Abklingens und Stärke der Einfärbung (1 = volles Grün).
 const GLOW_HALF_LIFE_MS = 700;
+const GLOW_STRENGTH = 1;
+// Kürzeste Strecke in Rasterpunkten, die zur Spur wird. Kürzere Bewegungen
+// werden gesammelt, sonst entstehen bei langsamer Maus Treppenstufen.
+const GLOW_MIN_STROKE_DOTS = 2;
 const GLOW_FALLBACK_COLOR = [198, 255, 50];
 // Längster Zeitschritt, der dem Leuchten angerechnet wird (z. B. nach Tab-Wechsel).
 const MAX_FRAME_MS = 100;
@@ -53,8 +57,10 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   let isRunning = false;
   let animationFrameId = null;
   let simTime = 0;
-  let glowField = createGlowField({ cols: 0, rows: 0, cell, radius: GLOW_RADIUS, halfLifeMs: GLOW_HALF_LIFE_MS });
-  let pointer = null;
+  let glowField = createGlowField({ cols: 0, rows: 0, cell, halfLifeMs: GLOW_HALF_LIFE_MS });
+  // Letzte Zeigerposition und die seit dem letzten Bild gezogenen Strecken.
+  let lastPointer = null;
+  let pendingSegments = [];
   let lastFrameTime = null;
 
   function fade(t) {
@@ -202,7 +208,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     const h = Math.max(0, Math.min(1, pixel.h));
     const glow = glowField.glowAt(index);
     if (glow > 0) {
-      const rgb = mixDotColor(h, glow, glowColor);
+      const rgb = mixDotColor(h, glow * GLOW_STRENGTH, glowColor);
       ctx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
     } else {
       const g = Math.round(h * 255);
@@ -450,7 +456,9 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     if (isRunning) {
       stepSim();
     }
-    const changed = glowField.step({ dtMs, pointer });
+    const segments = pendingSegments;
+    pendingSegments = [];
+    const changed = glowField.step({ dtMs, segments });
     if (isRunning) {
       draw();
     } else {
@@ -477,7 +485,9 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     canvas.height = height;
     buildPixelField();
     buildVecGrid();
-    glowField = createGlowField({ cols, rows, cell, radius: GLOW_RADIUS, halfLifeMs: GLOW_HALF_LIFE_MS });
+    glowField = createGlowField({ cols, rows, cell, halfLifeMs: GLOW_HALF_LIFE_MS });
+    lastPointer = null;
+    pendingSegments = [];
     draw();
     requestFrame();
   }
@@ -496,26 +506,36 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
 
   function destroy() {
     isRunning = false;
-    pointer = null;
+    lastPointer = null;
+    pendingSegments = [];
     if (animationFrameId !== null) {
       window.cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
     }
   }
 
-  // Zeigerposition in Canvas-Koordinaten; die Punkte darum leuchten auf.
+  // Zeigerposition in Canvas-Koordinaten. Die Strecke seit der letzten Position
+  // wird zur Spur; ein stehender Zeiger leuchtet nicht nach.
   function setPointer(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       return;
     }
-    pointer = { x, y };
+    const to = { x, y };
+    if (lastPointer === null) {
+      lastPointer = to;
+      return;
+    }
+    if (Math.hypot(to.x - lastPointer.x, to.y - lastPointer.y) < GLOW_MIN_STROKE_DOTS * cell) {
+      return;
+    }
+    pendingSegments.push({ from: lastPointer, to });
+    lastPointer = to;
     requestFrame();
   }
 
-  // Zeiger hat die Seite verlassen: das Leuchten klingt aus.
+  // Zeiger hat die Seite verlassen: die Spur endet hier und klingt aus.
   function clearPointer() {
-    pointer = null;
-    requestFrame();
+    lastPointer = null;
   }
 
   function setWindDirection(angleDeg) {

@@ -4,22 +4,8 @@
  * leuchten, wie das Leuchten abklingt und welche Farbe ein Punkt erhält.
  */
 
-// Anteil des Radius, in dem die Punkte voll leuchten; danach weicher Auslauf.
-const CORE_RATIO = 0.35;
 // Unterhalb dieser Stärke gilt ein Punkt wieder als grau.
 const MIN_GLOW = 0.01;
-
-export function glowFalloff(distance, radius) {
-  if (!(radius > 0) || distance >= radius) {
-    return 0;
-  }
-  const core = radius * CORE_RATIO;
-  if (distance <= core) {
-    return 1;
-  }
-  const t = (distance - core) / (radius - core);
-  return 1 - t * t * (3 - 2 * t);
-}
 
 // Wie weit ein leuchtender Punkt zusätzlich aufgehellt wird (0 = gar nicht,
 // 1 = alle Punkte gleich hell). Ohne Aufhellung wirkt das Grün matt.
@@ -56,41 +42,42 @@ export function parseHexColor(value) {
 /**
  * Leuchtfeld über einem Raster aus cols x rows Punkten im Abstand cell.
  * Punkt (c, r) liegt bei (c * cell, r * cell) und hat den Index r * cols + c.
+ * Der Zeiger hinterlässt eine Spur wie ein Kondensstreifen: genau einen Punkt
+ * breit, nur dort, wo er entlangzieht, und danach klingt sie ab.
  */
-export function createGlowField({ cols, rows, cell, radius, halfLifeMs }) {
+export function createGlowField({ cols, rows, cell, halfLifeMs }) {
   const values = new Float64Array(Math.max(0, cols * rows));
   let active = [];
 
-  // Punkte im Radius um den Zeiger mit ihrer Leuchtstärke.
-  function collectHeld(pointer) {
-    const held = new Map();
-    if (!pointer) {
-      return held;
-    }
-    const cMin = Math.max(0, Math.ceil((pointer.x - radius) / cell));
-    const cMax = Math.min(cols - 1, Math.floor((pointer.x + radius) / cell));
-    const rMin = Math.max(0, Math.ceil((pointer.y - radius) / cell));
-    const rMax = Math.min(rows - 1, Math.floor((pointer.y + radius) / cell));
-    for (let r = rMin; r <= rMax; r += 1) {
-      for (let c = cMin; c <= cMax; c += 1) {
-        const strength = glowFalloff(
-          Math.hypot(c * cell - pointer.x, r * cell - pointer.y),
-          radius
-        );
-        if (strength >= MIN_GLOW) {
-          held.set(r * cols + c, strength);
+  // Punkte auf den Strecken: pro Schritt entlang der längeren Achse genau einer.
+  function collectTouched(segments) {
+    const touched = new Set();
+    for (let s = 0; s < segments.length; s += 1) {
+      const { from, to } = segments[s];
+      const c0 = Math.round(from.x / cell);
+      const r0 = Math.round(from.y / cell);
+      const c1 = Math.round(to.x / cell);
+      const r1 = Math.round(to.y / cell);
+      const steps = Math.max(Math.abs(c1 - c0), Math.abs(r1 - r0));
+      for (let i = 0; i <= steps; i += 1) {
+        const t = steps === 0 ? 0 : i / steps;
+        const c = Math.round(c0 + (c1 - c0) * t);
+        const r = Math.round(r0 + (r1 - r0) * t);
+        if (c >= 0 && c < cols && r >= 0 && r < rows) {
+          touched.add(r * cols + c);
         }
       }
     }
-    return held;
+    return touched;
   }
 
   /**
-   * Ein Zeitschritt: bestehendes Leuchten klingt ab, Punkte unter dem Zeiger
-   * leuchten (wieder) auf. Gibt die Indizes zurück, deren Wert sich geändert hat.
+   * Ein Zeitschritt: bestehendes Leuchten klingt ab, Punkte entlang der
+   * Strecken (segments: [{ from: {x, y}, to: {x, y} }]) leuchten auf.
+   * Gibt die Indizes zurück, deren Wert sich geändert hat.
    */
-  function step({ dtMs = 0, pointer = null } = {}) {
-    const held = collectHeld(pointer);
+  function step({ dtMs = 0, segments = [] } = {}) {
+    const touched = collectTouched(segments);
     const factor = dtMs > 0 ? Math.pow(0.5, dtMs / halfLifeMs) : 1;
     const changed = [];
     const nextActive = [];
@@ -102,12 +89,8 @@ export function createGlowField({ cols, rows, cell, radius, halfLifeMs }) {
       if (next < MIN_GLOW) {
         next = 0;
       }
-      const strength = held.get(index);
-      if (strength !== undefined) {
-        held.delete(index);
-        if (strength > next) {
-          next = strength;
-        }
+      if (touched.delete(index)) {
+        next = 1;
       }
       if (next !== before) {
         values[index] = next;
@@ -119,8 +102,8 @@ export function createGlowField({ cols, rows, cell, radius, halfLifeMs }) {
     }
 
     // Übrig sind Punkte, die bisher nicht leuchteten.
-    for (const [index, strength] of held) {
-      values[index] = strength;
+    for (const index of touched) {
+      values[index] = 1;
       changed.push(index);
       nextActive.push(index);
     }
