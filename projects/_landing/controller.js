@@ -4,7 +4,7 @@
  */
 
 import { createGlowField, mixDotColor } from './glow.js';
-import { coverLevel, coveredRadius, farthestCorner, mixToPaper, wipeFront } from './halftone.js';
+import { coverLevel, coveredRadius, easeWipe, farthestCorner, mixToPaper, wipeFront } from './halftone.js';
 
 const DOT_GAP = 0;
 const DEBUG_VEC = false;
@@ -20,9 +20,10 @@ const GLOW_MIN_STROKE_DOTS = 2;
 const GLOW_FALLBACK_COLOR = [198, 255, 50];
 // Übergang Raster <-> weisses Blatt: Dauer und Breite des Übergangs hinter der
 // Welle (als Anteil der Strecke bis zur fernsten Ecke, mindestens in Pixeln).
-const WIPE_DURATION_MS = 620;
-const WIPE_BAND_RATIO = 0.42;
-const WIPE_BAND_MIN = 140;
+// Bewusst ruhig: lange Dauer und ein breiter, weicher Übergang.
+const WIPE_DURATION_MS = 1500;
+const WIPE_BAND_RATIO = 0.65;
+const WIPE_BAND_MIN = 220;
 // Längster Zeitschritt, der dem Leuchten angerechnet wird (z. B. nach Tab-Wechsel).
 const MAX_FRAME_MS = 100;
 
@@ -271,7 +272,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     ctx.fillRect(0, 0, width, height);
 
     if (wipe) {
-      const front = wipeFront(wipe.progress, wipe.maxDistance, wipe.band);
+      const front = wipeFront(easeWipe(wipe.progress), wipe.maxDistance, wipe.band);
       for (let index = 0; index < pixels.length; index += 1) {
         const pixel = pixels[index];
         const reached = coverLevel(

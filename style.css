@@ -1,7 +1,7 @@
 /* Gnomon Practice – Startseite (schwarzes Punktraster) und Inhaltsseiten (weisses Blatt).
    Das Blatt folgt Präsentation und Offerte: schwarze Helvetica Neue, feine schwarze Linien,
-   keine runden Ecken, Neon als einziger Akzent (angestrichene Aussage, Zeile unter dem Zeiger,
-   Hauptaktion). */
+   keine runden Ecken. Neon ist sparsam gesetzt: die angestrichene Aussage je Seite und ein
+   dünner Strich unter dem Titel der Zeile, auf der der Zeiger steht. */
 :root {
   --font-w-min: 400px;
   --font-w-max: 1400px;
@@ -137,14 +137,14 @@ mark {
 /* Schriftzug und Bedienelemente blenden aus, während das Raster zum Blatt wird. */
 #site-brand,
 .landing-chrome {
-  transition: opacity 0.3s ease-out 0.25s;
+  transition: opacity 0.7s ease-out 0.7s;
 }
 
 .raster-covered #site-brand,
 .raster-covered .landing-chrome {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.14s ease-in;
+  transition: opacity 0.5s ease-in-out;
 }
 
 .landing-panel {
@@ -194,6 +194,10 @@ mark {
 .row-title {
   font-weight: 700;
   margin: 0;
+  /* Nur so breit wie der Titel, damit der Strich beim Überfahren darunter passt. */
+  width: fit-content;
+  box-shadow: 0 0.22em 0 -0.1em transparent;
+  transition: box-shadow 0.25s ease-out;
 }
 
 .row-text {
@@ -212,12 +216,13 @@ mark {
   grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 3fr);
 }
 
-/* Die Zeile unter dem Zeiger ist angestrichen, etwas über den Text hinaus. */
-a.row:hover,
+/* Die Zeile unter dem Zeiger: ein dünner Neonstrich unter dem Titel. */
+a.row:hover .row-title,
+a.row:focus-visible .row-title {
+  box-shadow: 0 0.22em 0 -0.1em var(--brand-green);
+}
+
 a.row:focus-visible {
-  background: var(--brand-green);
-  box-shadow: -8px 0 0 var(--brand-green), 8px 0 0 var(--brand-green);
-  color: #000000;
   outline: none;
 }
 
@@ -267,7 +272,7 @@ a.row:focus-visible {
 }
 
 .sheet-back:hover {
-  background: var(--brand-green);
+  text-decoration-thickness: 2px;
 }
 
 .sheet-brand {
@@ -285,17 +290,15 @@ a.row:focus-visible {
 
 .sheet-body {
   padding: clamp(32px, 6.5vw, 96px) var(--edge) clamp(40px, 6vw, 80px);
-  animation: sheet-in 0.36s ease-out both;
+  animation: sheet-in 0.7s ease-out both;
 }
 
 @keyframes sheet-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
@@ -336,10 +339,11 @@ a.row:focus-visible {
   margin: clamp(1.4rem, 2.6vw, 2.2rem) 0 0;
 }
 
-.sheet-action {
+.sheet a.sheet-action {
   display: inline-block;
   padding: 0.62em 0.95em 0.68em;
-  background: var(--brand-green);
+  background: #000000;
+  color: #ffffff;
   border: 1px solid #000000;
   font-size: clamp(1.05rem, 1.5vw, 1.3rem);
   font-weight: 700;
@@ -347,10 +351,10 @@ a.row:focus-visible {
   text-decoration: none;
 }
 
-.sheet-action:hover,
-.sheet-action:focus-visible {
-  background: #000000;
-  color: var(--brand-green);
+.sheet a.sheet-action:hover,
+.sheet a.sheet-action:focus-visible {
+  background: #ffffff;
+  color: #000000;
 }
 
 .sheet-section {
@@ -391,7 +395,7 @@ a.row:focus-visible {
 }
 
 .sheet-note a:hover {
-  background: var(--brand-green);
+  text-decoration-thickness: 2px;
 }
 
 /* ---------- Schmale Fenster ---------- */

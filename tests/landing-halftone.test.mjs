@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   coverLevel,
   coveredRadius,
+  easeWipe,
   farthestCorner,
   mixToPaper,
   wipeFront,
@@ -66,4 +67,21 @@ test('mixToPaper leaves the colour alone at 0 and gives white paper at 1', () =>
   assert.deepEqual(mixToPaper([80, 120, 30], 0), [80, 120, 30]);
   assert.deepEqual(mixToPaper([80, 120, 30], 1), [255, 255, 255]);
   assert.deepEqual(mixToPaper([55, 55, 55], 0.5), [155, 155, 155]);
+});
+
+test('the transition starts and ends gently instead of jumping', () => {
+  assert.equal(easeWipe(0), 0);
+  assert.equal(easeWipe(1), 1);
+  assert.equal(easeWipe(0.5), 0.5);
+  assert.ok(easeWipe(0.1) < 0.1, 'slow start');
+  assert.ok(easeWipe(0.9) > 0.9, 'slow end');
+});
+
+test('the eased transition never runs backwards and stays within 0..1', () => {
+  let previous = 0;
+  for (let t = -0.2; t <= 1.2; t += 0.05) {
+    const eased = easeWipe(t);
+    assert.ok(eased >= previous && eased >= 0 && eased <= 1);
+    previous = eased;
+  }
 });

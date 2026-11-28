@@ -18,6 +18,12 @@ export function coverLevel(distance, front, band) {
   return t * t * (3 - 2 * t);
 }
 
+// Zeitlicher Verlauf des Übergangs: ruhig anlaufen, ruhig auslaufen.
+export function easeWipe(progress) {
+  const t = clamp01(progress);
+  return t * t * (3 - 2 * t);
+}
+
 // Radius der Welle beim Fortschritt 0..1. Am Ende liegt auch der fernste Punkt
 // eine ganze Bandbreite hinter der Welle, also voll gedeckt.
 export function wipeFront(progress, maxDistance, band) {
