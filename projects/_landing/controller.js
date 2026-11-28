@@ -3,11 +3,20 @@
  * Hält den Zustand und führt iterative Updates für die Animation aus.
  */
 
+import { createGlowField, mixDotColor } from './glow.js';
+
 const DOT_GAP = 0;
 const DEBUG_VEC = false;
 const TWO_PI = Math.PI * 2;
 
-export function createRasterController({ canvas, pixelSize }) {
+// Maus-Leuchten: Radius um den Zeiger in Pixeln und Halbwertszeit des Abklingens.
+const GLOW_RADIUS = 36;
+const GLOW_HALF_LIFE_MS = 700;
+const GLOW_FALLBACK_COLOR = [198, 255, 50];
+// Längster Zeitschritt, der dem Leuchten angerechnet wird (z. B. nach Tab-Wechsel).
+const MAX_FRAME_MS = 100;
+
+export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FALLBACK_COLOR }) {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('2D context unavailable.');
@@ -44,6 +53,9 @@ export function createRasterController({ canvas, pixelSize }) {
   let isRunning = false;
   let animationFrameId = null;
   let simTime = 0;
+  let glowField = createGlowField({ cols: 0, rows: 0, cell, radius: GLOW_RADIUS, halfLifeMs: GLOW_HALF_LIFE_MS });
+  let pointer = null;
+  let lastFrameTime = null;
 
   function fade(t) {
     return t * t * (3 - 2 * t);
@@ -185,18 +197,41 @@ export function createRasterController({ canvas, pixelSize }) {
     }
   }
 
+  function drawDot(index) {
+    const pixel = pixels[index];
+    const h = Math.max(0, Math.min(1, pixel.h));
+    const glow = glowField.glowAt(index);
+    if (glow > 0) {
+      const rgb = mixDotColor(h, glow, glowColor);
+      ctx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    } else {
+      const g = Math.round(h * 255);
+      ctx.fillStyle = `rgb(${g}, ${g}, ${g})`;
+    }
+    ctx.beginPath();
+    ctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Zeichnet nur einzelne Punkte neu (für das Leuchten bei pausierter Animation).
+  function drawDots(indices) {
+    for (let i = 0; i < indices.length; i += 1) {
+      const pixel = pixels[indices[i]];
+      if (!pixel) {
+        continue;
+      }
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(pixel.x - cell / 2, pixel.y - cell / 2, cell, cell);
+      drawDot(indices[i]);
+    }
+  }
+
   function draw() {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
 
     for (let index = 0; index < pixels.length; index += 1) {
-      const pixel = pixels[index];
-      const h = Math.max(0, Math.min(1, pixel.h));
-      const g = Math.round(h * 255);
-      ctx.fillStyle = `rgb(${g}, ${g}, ${g})`;
-      ctx.beginPath();
-      ctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      drawDot(index);
     }
 
     if (DEBUG_VEC) {
@@ -405,14 +440,34 @@ export function createRasterController({ canvas, pixelSize }) {
     stepLed();
   }
 
-  function tick() {
-    if (!isRunning) {
-      return;
+  // Ein Bild: Simulation (falls sie läuft) und Leuchten. Läuft nur weiter,
+  // solange die Simulation läuft oder sich am Leuchten noch etwas ändert.
+  function tick(now) {
+    animationFrameId = null;
+    const dtMs = lastFrameTime === null ? 0 : Math.min(MAX_FRAME_MS, Math.max(0, now - lastFrameTime));
+    lastFrameTime = now;
+
+    if (isRunning) {
+      stepSim();
+    }
+    const changed = glowField.step({ dtMs, pointer });
+    if (isRunning) {
+      draw();
+    } else {
+      drawDots(changed);
     }
 
-    stepSim();
-    draw();
-    animationFrameId = window.requestAnimationFrame(tick);
+    if (isRunning || changed.length > 0) {
+      requestFrame();
+    } else {
+      lastFrameTime = null;
+    }
+  }
+
+  function requestFrame() {
+    if (animationFrameId === null) {
+      animationFrameId = window.requestAnimationFrame(tick);
+    }
   }
 
   function resize() {
@@ -422,7 +477,9 @@ export function createRasterController({ canvas, pixelSize }) {
     canvas.height = height;
     buildPixelField();
     buildVecGrid();
+    glowField = createGlowField({ cols, rows, cell, radius: GLOW_RADIUS, halfLifeMs: GLOW_HALF_LIFE_MS });
     draw();
+    requestFrame();
   }
 
   function start() {
@@ -430,19 +487,35 @@ export function createRasterController({ canvas, pixelSize }) {
       return;
     }
     isRunning = true;
-    tick();
+    requestFrame();
   }
 
   function pause() {
     isRunning = false;
+  }
+
+  function destroy() {
+    isRunning = false;
+    pointer = null;
     if (animationFrameId !== null) {
       window.cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
     }
   }
 
-  function destroy() {
-    pause();
+  // Zeigerposition in Canvas-Koordinaten; die Punkte darum leuchten auf.
+  function setPointer(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      return;
+    }
+    pointer = { x, y };
+    requestFrame();
+  }
+
+  // Zeiger hat die Seite verlassen: das Leuchten klingt aus.
+  function clearPointer() {
+    pointer = null;
+    requestFrame();
   }
 
   function setWindDirection(angleDeg) {
@@ -491,6 +564,8 @@ export function createRasterController({ canvas, pixelSize }) {
     start,
     pause,
     destroy,
+    setPointer,
+    clearPointer,
     setWindDirection,
     setNoiseInfluence,
     setTurbulence,

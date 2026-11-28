@@ -5,6 +5,7 @@
 
 import { createToggleButton } from '../../lib.js';
 import { createRasterController } from './controller.js';
+import { parseHexColor } from './glow.js';
 
 const RASTER_PIXEL_SIZE = 6;
 const ABOUT_TEXT = [
@@ -150,12 +151,38 @@ export function mount({ appRoot, projectLinks = [] }) {
   canvas.setAttribute('aria-label', 'Rundes Pixelraster');
   appRoot.appendChild(canvas);
 
+  // Das Grün kommt aus style.css (--brand-green), damit Raster und Titel dasselbe verwenden.
+  const brandGreen = parseHexColor(
+    getComputedStyle(document.documentElement).getPropertyValue('--brand-green')
+  );
   const rasterController = createRasterController({
     canvas,
     pixelSize: RASTER_PIXEL_SIZE,
+    ...(brandGreen ? { glowColor: brandGreen } : {}),
   });
   rasterController.resize();
   window.addEventListener('resize', rasterController.resize);
+
+  // Maus-Leuchten: Punkte um den Zeiger werden grün und klingen danach ab.
+  function handlePointerAt(event) {
+    const rect = canvas.getBoundingClientRect();
+    rasterController.setPointer(event.clientX - rect.left, event.clientY - rect.top);
+  }
+  function handlePointerGone() {
+    rasterController.clearPointer();
+  }
+  function handlePointerUp(event) {
+    // Ein Finger, der abhebt, ist weg; eine Maus bleibt auf der Seite.
+    if (event.pointerType !== 'mouse') {
+      rasterController.clearPointer();
+    }
+  }
+  window.addEventListener('pointermove', handlePointerAt);
+  window.addEventListener('pointerdown', handlePointerAt);
+  window.addEventListener('pointerup', handlePointerUp);
+  window.addEventListener('pointercancel', handlePointerGone);
+  window.addEventListener('blur', handlePointerGone);
+  document.documentElement.addEventListener('pointerleave', handlePointerGone);
 
   const topBar = document.createElement('div');
   topBar.style.position = 'absolute';
@@ -332,6 +359,12 @@ export function mount({ appRoot, projectLinks = [] }) {
 
   cleanup = () => {
     window.removeEventListener('resize', rasterController.resize);
+    window.removeEventListener('pointermove', handlePointerAt);
+    window.removeEventListener('pointerdown', handlePointerAt);
+    window.removeEventListener('pointerup', handlePointerUp);
+    window.removeEventListener('pointercancel', handlePointerGone);
+    window.removeEventListener('blur', handlePointerGone);
+    document.documentElement.removeEventListener('pointerleave', handlePointerGone);
     startPauseToggle.destroy();
     for (let i = 0; i < sliders.length; i += 1) {
       sliders[i].destroy();

@@ -15,6 +15,9 @@
 
   --secondary-ratio: 0.5;
   --secondary-text-size: calc(var(--title-size) * var(--secondary-ratio));
+
+  /* Firmengrün: Maus-Leuchten im Raster und Titel beim Überfahren. */
+  --brand-green: #c6ff32;
 }
 
 html,
@@ -40,7 +43,9 @@ body {
 }
 
 #site-title {
-  margin: 0;
+  /* Nur so breit wie der Schriftzug, damit das Überfahren genau ihn trifft. */
+  width: fit-content;
+  margin: 0 auto;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-weight: 700;
   font-size: var(--title-size);
@@ -49,7 +54,17 @@ body {
   text-transform: uppercase;
   color: #ffffff;
   user-select: none;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: default;
+  /* Zurück zu Weiss langsam, wie das Abklingen der Punkte. */
+  transition: color 1.4s ease-out;
+}
+
+@media (hover: hover) {
+  #site-title:hover {
+    color: var(--brand-green);
+    transition-duration: 0.15s;
+  }
 }
 
 #site-info {
