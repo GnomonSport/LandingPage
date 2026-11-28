@@ -7,7 +7,7 @@ const PROJECT_URL = 'https://sanierungsradar.ch';
 const PROJECT_URL_LABEL = 'sanierungsradar.ch';
 const TITLE_LINES = ['Sanierungs', 'radar'];
 const DESCRIPTION_TEXT = [
-  'Renovation potential by building.',
+  'Climate action by building.',
   'Sanierungsradar ranks Swiss buildings for solar and heating renovation, combining public data on roofs, solar yield and heating systems.',
 ].join('\n');
 
