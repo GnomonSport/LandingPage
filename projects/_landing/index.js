@@ -1,11 +1,10 @@
 /**
  * Zweck: Einstiegspunkt für das Landing-Projekt.
  * Rendert ein rundes Pixelraster (weiss) auf schwarzem Hintergrund im Browserfenster,
- * darüber den Schalter für den Wind und unten die Liste der Projekte und Seiten.
+ * unten die Liste der Projekte und Seiten.
  * Beim Wechsel auf eine Seite wachsen die Punkte zum weissen Blatt (leave).
  */
 
-import { createToggleButton } from '../../lib.js';
 import { createLinkRow } from '../../page.js';
 import { createRasterController } from './controller.js';
 import { parseHexColor } from './glow.js';
@@ -22,131 +21,6 @@ let transitions = null;
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function createVerticalSlider({
-  label,
-  min,
-  max,
-  initialValue,
-  onInput,
-}) {
-  const root = document.createElement('div');
-  root.style.position = 'relative';
-  root.style.width = '4.8rem';
-  root.style.height = '10.5rem';
-  root.style.isolation = 'isolate';
-  root.style.pointerEvents = 'auto';
-
-  const text = document.createElement('div');
-  text.textContent = label;
-  text.style.position = 'absolute';
-  text.style.top = '0.1rem';
-  text.style.left = '0';
-  text.style.width = '100%';
-  text.style.textAlign = 'center';
-  text.style.fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
-  text.style.fontSize = '0.62rem';
-  text.style.fontWeight = '500';
-  text.style.lineHeight = '1';
-  text.style.textTransform = 'lowercase';
-  text.style.color = '#ffffff';
-  text.style.mixBlendMode = 'difference';
-  text.style.pointerEvents = 'none';
-  text.style.display = 'none';
-  root.appendChild(text);
-
-  const track = document.createElement('div');
-  track.style.position = 'absolute';
-  track.style.left = '50%';
-  track.style.top = '1.35rem';
-  track.style.bottom = '0.1rem';
-  track.style.width = '1rem';
-  track.style.transform = 'translateX(-50%)';
-  track.style.border = '1px solid #ffffff';
-  track.style.background = 'transparent';
-  track.style.boxSizing = 'border-box';
-  track.style.cursor = 'ns-resize';
-  root.appendChild(track);
-
-  const fill = document.createElement('div');
-  fill.style.position = 'absolute';
-  fill.style.left = '0';
-  fill.style.right = '0';
-  fill.style.bottom = '0';
-  fill.style.height = '0%';
-  fill.style.background = '#ffffff';
-  track.appendChild(fill);
-
-  const handle = document.createElement('div');
-  handle.style.position = 'absolute';
-  handle.style.left = '50%';
-  handle.style.width = '1.2rem';
-  handle.style.height = '0.2rem';
-  handle.style.border = '1px solid #ffffff';
-  handle.style.background = '#ffffff';
-  handle.style.transform = 'translate(-50%, 50%)';
-  handle.style.bottom = '0%';
-  handle.style.boxSizing = 'border-box';
-  track.appendChild(handle);
-
-  let value = clamp(initialValue, min, max);
-
-  function render() {
-    const t = (value - min) / (max - min);
-    const pct = clamp(t, 0, 1) * 100;
-    fill.style.height = `${pct}%`;
-    handle.style.bottom = `${pct}%`;
-  }
-
-  function setValue(nextValue, emit = true) {
-    value = clamp(nextValue, min, max);
-    render();
-    if (emit) {
-      onInput(value);
-    }
-  }
-
-  function valueFromPointer(clientY) {
-    const rect = track.getBoundingClientRect();
-    const t = clamp((rect.bottom - clientY) / rect.height, 0, 1);
-    return min + (max - min) * t;
-  }
-
-  function handlePointerMove(event) {
-    setValue(valueFromPointer(event.clientY));
-  }
-
-  function handlePointerUp() {
-    window.removeEventListener('pointermove', handlePointerMove);
-    window.removeEventListener('pointerup', handlePointerUp);
-  }
-
-  function handlePointerDown(event) {
-    event.preventDefault();
-    setValue(valueFromPointer(event.clientY));
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-  }
-
-  track.addEventListener('pointerdown', handlePointerDown);
-  render();
-
-  return {
-    element: root,
-    setValue(nextValue) {
-      setValue(nextValue, false);
-    },
-    destroy() {
-      track.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-    },
-  };
 }
 
 export function mount({ appRoot, projectLinks = [], origin = null, entering = false }) {
@@ -199,96 +73,6 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
   window.addEventListener('pointercancel', handlePointerGone);
   window.addEventListener('blur', handlePointerGone);
   document.documentElement.addEventListener('pointerleave', handlePointerGone);
-
-  const topBar = document.createElement('div');
-  topBar.className = 'landing-top landing-chrome';
-
-  const topControls = document.createElement('div');
-  topControls.className = 'landing-controls';
-
-  let isRasterAnimationRunning = false;
-  const startPauseToggle = createToggleButton({
-    onLabel: 'Wind anhalten',
-    offLabel: 'Wind starten',
-    initialState: false,
-    onToggle: ({ isOn }) => {
-      isRasterAnimationRunning = isOn;
-      if (isRasterAnimationRunning) {
-        rasterController.start();
-        sliderPanel.style.display = 'flex';
-      } else {
-        rasterController.pause();
-        sliderPanel.style.display = 'none';
-      }
-    },
-  });
-  const startPauseButton = startPauseToggle.element;
-  startPauseButton.className = 'tag-button';
-  topControls.appendChild(startPauseButton);
-
-  const sliderPanel = document.createElement('div');
-  sliderPanel.style.display = 'none';
-  sliderPanel.style.flexDirection = 'row';
-  sliderPanel.style.alignItems = 'flex-start';
-  sliderPanel.style.justifyContent = 'center';
-  sliderPanel.style.gap = '0.55rem';
-  sliderPanel.style.pointerEvents = 'auto';
-
-  const sliderDefs = [
-    {
-      label: 'Windrichtung',
-      min: 0,
-      max: 360,
-      initialValue: 26.565,
-      onInput: (value) => rasterController.setWindDirection(value),
-    },
-    {
-      label: 'Hauptrichtung',
-      min: 0.1,
-      max: 1.0,
-      initialValue: 0.2,
-      onInput: (value) => rasterController.setNoiseInfluence(value),
-    },
-    {
-      label: 'Turbulenz',
-      min: 0.001,
-      max: 0.1,
-      initialValue: 0.01,
-      onInput: (value) => rasterController.setTurbulence(value),
-    },
-    {
-      label: 'Windstärke',
-      min: 10,
-      max: 10000,
-      initialValue: 600,
-      onInput: (value) => rasterController.setWindStrength(value),
-    },
-    {
-      label: 'Übertragung',
-      min: 0.001,
-      max: 0.1,
-      initialValue: 0.003,
-      onInput: (value) => rasterController.setTransferRate(value),
-    },
-    {
-      label: 'Glättung',
-      min: 0.01,
-      max: 0.1,
-      initialValue: 0.1,
-      onInput: (value) => rasterController.setPixelSmooth(value),
-    },
-  ];
-
-  const sliders = sliderDefs.map((definition) => createVerticalSlider(definition));
-  for (let i = 0; i < sliders.length; i += 1) {
-    sliderPanel.appendChild(sliders[i].element);
-    sliders[i].setValue(sliderDefs[i].initialValue);
-    sliderDefs[i].onInput(sliderDefs[i].initialValue);
-  }
-
-  topControls.appendChild(sliderPanel);
-  topBar.appendChild(topControls);
-  appRoot.appendChild(topBar);
 
   // Unten: Projekte, Seiten und Kontakt als Zeilen mit feinen Linien.
   const panel = document.createElement('nav');
@@ -350,16 +134,11 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
     window.removeEventListener('pointercancel', handlePointerGone);
     window.removeEventListener('blur', handlePointerGone);
     document.documentElement.removeEventListener('pointerleave', handlePointerGone);
-    startPauseToggle.destroy();
-    for (let i = 0; i < sliders.length; i += 1) {
-      sliders[i].destroy();
-    }
     window.removeEventListener('resize', updatePanelHeight);
     root.style.removeProperty('--landing-panel-h');
     document.body.classList.remove(COVERED_CLASS);
     transitions = null;
     rasterController.destroy();
-    topBar.remove();
     panel.remove();
     canvas.remove();
     appRoot.style.background = '';
