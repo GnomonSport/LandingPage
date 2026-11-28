@@ -184,7 +184,7 @@ mark {
   margin: 0;
   padding: 0.72em 0 0.8em;
   border-top: 1px solid var(--line);
-  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
   line-height: 1.28;
   font-weight: 500;
   color: inherit;
@@ -289,7 +289,7 @@ a.row:focus-visible {
 }
 
 .sheet-body {
-  padding: clamp(32px, 6.5vw, 96px) var(--edge) clamp(40px, 6vw, 80px);
+  padding: clamp(28px, 4.5vw, 64px) var(--edge) clamp(36px, 5vw, 64px);
   animation: sheet-in 0.7s ease-out both;
 }
 
@@ -303,27 +303,27 @@ a.row:focus-visible {
 }
 
 .sheet-name {
-  margin: 0 0 0.5em;
-  font-size: clamp(1.125rem, 1.9vw, 1.625rem);
+  margin: 0 0 0.6em;
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
   font-weight: 700;
   line-height: 1.2;
 }
 
 .sheet-statement {
   margin: 0;
-  max-width: 13em;
-  font-size: clamp(2.5rem, 7.6vw, 7rem);
+  max-width: 16em;
+  font-size: clamp(1.75rem, 3.3vw, 2.75rem);
   font-weight: 700;
-  line-height: 1.19;
+  line-height: 1.22;
   letter-spacing: -0.012em;
   text-wrap: balance;
 }
 
 .sheet-lead {
-  margin-top: clamp(1.4rem, 3vw, 2.6rem);
-  max-width: 34em;
-  font-size: clamp(1.2rem, 2.05vw, 1.75rem);
-  line-height: 1.28;
+  margin-top: clamp(1.1rem, 1.8vw, 1.6rem);
+  max-width: 38em;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.35;
   font-weight: 500;
 }
 
@@ -336,7 +336,7 @@ a.row:focus-visible {
 }
 
 .sheet-action-line {
-  margin: clamp(1.4rem, 2.6vw, 2.2rem) 0 0;
+  margin: clamp(1.2rem, 2vw, 1.75rem) 0 0;
 }
 
 .sheet a.sheet-action {
@@ -345,7 +345,7 @@ a.row:focus-visible {
   background: #000000;
   color: #ffffff;
   border: 1px solid #000000;
-  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
@@ -358,12 +358,12 @@ a.row:focus-visible {
 }
 
 .sheet-section {
-  margin-top: clamp(3rem, 7vw, 6.5rem);
+  margin-top: clamp(2.5rem, 5vw, 4.25rem);
 }
 
 .sheet-heading {
   margin: 0 0 0.6em;
-  font-size: clamp(1.125rem, 1.9vw, 1.625rem);
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -372,7 +372,7 @@ a.row:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--edge);
-  margin-top: clamp(3rem, 7vw, 6.5rem);
+  margin-top: clamp(2.5rem, 5vw, 4.25rem);
 }
 
 .sheet-note {
@@ -381,7 +381,7 @@ a.row:focus-visible {
   gap: 0.2em;
   padding-top: 0.6em;
   border-top: 1px solid #000000;
-  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
   font-weight: 500;
 }
 
