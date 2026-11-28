@@ -7,4 +7,6 @@ export default {
   route: 'baurechtbrowser',
   isLanding: false,
   title: 'Baurechtbrowser',
+  summary: 'Schweizer Baurecht pro Parzelle',
+  domain: 'baurechtbrowser.ch',
 };

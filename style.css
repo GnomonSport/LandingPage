@@ -1,3 +1,7 @@
+/* Gnomon Practice – Startseite (schwarzes Punktraster) und Inhaltsseiten (weisses Blatt).
+   Das Blatt folgt Präsentation und Offerte: schwarze Helvetica Neue, feine schwarze Linien,
+   keine runden Ecken, Neon als einziger Akzent (angestrichene Aussage, Zeile unter dem Zeiger,
+   Hauptaktion). */
 :root {
   --font-w-min: 400px;
   --font-w-max: 1400px;
@@ -16,8 +20,23 @@
   --secondary-ratio: 0.5;
   --secondary-text-size: calc(var(--title-size) * var(--secondary-ratio));
 
-  /* Firmengrün: Maus-Leuchten im Raster und Titel beim Überfahren. */
+  /* Firmengrün: Mausspur im Raster, Titel beim Überfahren, Anstreichungen. */
   --brand-green: #c6ff32;
+  /* Fokusrahmen auf Weiss (das Blau der Präsentation). */
+  --focus-blue: #0a5bd8;
+
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --edge: clamp(16px, 2.2vw, 28px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 html,
@@ -30,13 +49,39 @@ body,
 
 body {
   overflow: hidden;
+  background: #000000;
+  font-family: var(--font);
+  -webkit-text-size-adjust: 100%;
 }
+
+#app {
+  position: relative;
+}
+
+::selection {
+  background: var(--brand-green);
+  color: #000000;
+}
+
+/* Mit Neon angestrichen, wie in der Präsentation. */
+mark {
+  background: var(--brand-green);
+  color: #000000;
+  padding: 0 0.14em;
+  margin: 0 -0.14em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* ---------- Startseite ---------- */
 
 #site-brand {
   position: fixed;
-  top: 50%;
+  top: calc(50% - var(--landing-panel-h, 0px) / 2);
   left: 50%;
   transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
   text-align: center;
   pointer-events: auto;
   z-index: 10;
@@ -46,7 +91,6 @@ body {
   /* Nur so breit wie der Schriftzug, damit das Überfahren genau ihn trifft. */
   width: fit-content;
   margin: 0 auto;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-weight: 700;
   font-size: var(--title-size);
   line-height: 0.95;
@@ -69,16 +113,369 @@ body {
 
 #site-info {
   margin: clamp(0.8rem, 1.5vw, 1.2rem) 0 0 0;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-weight: 500;
   font-size: var(--secondary-text-size);
-  line-height: 1.2;
+  line-height: 1.3;
   color: #ffffff;
   user-select: text;
   pointer-events: auto;
 }
 
-#site-info a {
+#site-info mark {
+  margin: 0;
+}
+
+/* Weisse Schrift auf dem Raster steht auf Schwarz, sonst ist sie nicht lesbar. */
+.on-black {
+  background: #000000;
+  color: #ffffff;
+  padding: 0 0.14em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Schriftzug und Bedienelemente blenden aus, während das Raster zum Blatt wird. */
+#site-brand,
+.landing-chrome {
+  transition: opacity 0.3s ease-out 0.25s;
+}
+
+.raster-covered #site-brand,
+.raster-covered .landing-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease-in;
+}
+
+.landing-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: var(--edge);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.landing-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  pointer-events: none;
+}
+
+.tag-button {
+  font: 500 1rem/1.2 var(--font);
+  color: #ffffff;
+  background: #000000;
+  border: 0;
+  border-radius: 0;
+  padding: 0.4em 0.75em 0.45em;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.tag-button:hover,
+.tag-button:focus-visible {
+  background: var(--brand-green);
+  color: #000000;
+  outline: none;
+}
+
+.landing-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 var(--edge);
+  background: #000000;
+  color: #ffffff;
+  border-top: 1px solid #ffffff;
+}
+
+/* ---------- Zeilen (Startseite und Blatt) ---------- */
+
+.row-list {
+  --line: #000000;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Auf der Startseite: weisse Linien auf Schwarz, die oberste ist der Rand der Liste. */
+.landing-panel.row-list {
+  --line: #ffffff;
+  border-bottom: 0;
+}
+
+.landing-panel .row:first-child {
+  border-top: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  column-gap: var(--edge);
+  align-items: baseline;
+  margin: 0;
+  padding: 0.72em 0 0.8em;
+  border-top: 1px solid var(--line);
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  line-height: 1.28;
+  font-weight: 500;
   color: inherit;
   text-decoration: none;
+}
+
+.row-title {
+  font-weight: 700;
+  margin: 0;
+}
+
+.row-text {
+  margin: 0;
+  min-width: 0;
+  max-width: 46em;
+}
+
+.row-aside {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.row-fact {
+  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 3fr);
+}
+
+/* Die Zeile unter dem Zeiger ist angestrichen, etwas über den Text hinaus. */
+a.row:hover,
+a.row:focus-visible {
+  background: var(--brand-green);
+  box-shadow: -8px 0 0 var(--brand-green), 8px 0 0 var(--brand-green);
+  color: #000000;
+  outline: none;
+}
+
+/* ---------- Blatt ---------- */
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #000000;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.sheet a {
+  color: inherit;
+}
+
+.sheet a:focus-visible {
+  outline: 2px solid var(--focus-blue);
+  outline-offset: 3px;
+}
+
+.sheet a.row:focus-visible {
+  outline: none;
+}
+
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--edge);
+  min-height: 76px;
+  padding: 12px var(--edge);
+  background: #ffffff;
+  border-bottom: 1px solid #000000;
+}
+
+.sheet-back {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sheet-back:hover {
+  background: var(--brand-green);
+}
+
+.sheet-brand {
+  margin: 0;
+  text-align: right;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sheet-brand b {
+  font-weight: 700;
+}
+
+.sheet-body {
+  padding: clamp(32px, 6.5vw, 96px) var(--edge) clamp(40px, 6vw, 80px);
+  animation: sheet-in 0.36s ease-out both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet-name {
+  margin: 0 0 0.5em;
+  font-size: clamp(1.125rem, 1.9vw, 1.625rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sheet-statement {
+  margin: 0;
+  max-width: 13em;
+  font-size: clamp(2.5rem, 7.6vw, 7rem);
+  font-weight: 700;
+  line-height: 1.19;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.sheet-lead {
+  margin-top: clamp(1.4rem, 3vw, 2.6rem);
+  max-width: 34em;
+  font-size: clamp(1.2rem, 2.05vw, 1.75rem);
+  line-height: 1.28;
+  font-weight: 500;
+}
+
+.sheet-lead p {
+  margin: 0 0 0.6em;
+}
+
+.sheet-lead p:last-child {
+  margin-bottom: 0;
+}
+
+.sheet-action-line {
+  margin: clamp(1.4rem, 2.6vw, 2.2rem) 0 0;
+}
+
+.sheet-action {
+  display: inline-block;
+  padding: 0.62em 0.95em 0.68em;
+  background: var(--brand-green);
+  border: 1px solid #000000;
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.sheet-action:hover,
+.sheet-action:focus-visible {
+  background: #000000;
+  color: var(--brand-green);
+}
+
+.sheet-section {
+  margin-top: clamp(3rem, 7vw, 6.5rem);
+}
+
+.sheet-heading {
+  margin: 0 0 0.6em;
+  font-size: clamp(1.125rem, 1.9vw, 1.625rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sheet-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--edge);
+  margin-top: clamp(3rem, 7vw, 6.5rem);
+}
+
+.sheet-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  padding-top: 0.6em;
+  border-top: 1px solid #000000;
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  font-weight: 500;
+}
+
+.sheet-note b {
+  font-weight: 700;
+}
+
+.sheet-note a {
+  width: fit-content;
+  text-underline-offset: 3px;
+}
+
+.sheet-note a:hover {
+  background: var(--brand-green);
+}
+
+/* ---------- Schmale Fenster ---------- */
+
+@media (max-width: 680px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.1em;
+  }
+
+  .row-title {
+    grid-column: 1;
+  }
+
+  .row-aside {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 0.875rem;
+  }
+
+  .row-text {
+    grid-column: 1 / -1;
+  }
+
+  .row-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-panel .row {
+    font-size: 0.9375rem;
+    padding-top: 0.6em;
+    padding-bottom: 0.66em;
+  }
+
+  .sheet-head {
+    min-height: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-body {
+    animation: none;
+  }
+
+  #site-brand,
+  .landing-chrome,
+  #site-title {
+    transition: none;
+  }
 }

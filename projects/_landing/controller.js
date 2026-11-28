@@ -4,6 +4,7 @@
  */
 
 import { createGlowField, mixDotColor } from './glow.js';
+import { coverLevel, coveredRadius, farthestCorner, mixToPaper, wipeFront } from './halftone.js';
 
 const DOT_GAP = 0;
 const DEBUG_VEC = false;
@@ -17,6 +18,11 @@ const GLOW_STRENGTH = 1;
 // werden gesammelt, sonst entstehen bei langsamer Maus Treppenstufen.
 const GLOW_MIN_STROKE_DOTS = 2;
 const GLOW_FALLBACK_COLOR = [198, 255, 50];
+// Übergang Raster <-> weisses Blatt: Dauer und Breite des Übergangs hinter der
+// Welle (als Anteil der Strecke bis zur fernsten Ecke, mindestens in Pixeln).
+const WIPE_DURATION_MS = 620;
+const WIPE_BAND_RATIO = 0.42;
+const WIPE_BAND_MIN = 140;
 // Längster Zeitschritt, der dem Leuchten angerechnet wird (z. B. nach Tab-Wechsel).
 const MAX_FRAME_MS = 100;
 
@@ -62,6 +68,10 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   let lastPointer = null;
   let pendingSegments = [];
   let lastFrameTime = null;
+  // Deckung des Rasters: 0 = Punkte, 1 = weisses Blatt. Während des Übergangs
+  // steht in wipe, von wo die Welle ausgeht und wohin sie führt.
+  let cover = 0;
+  let wipe = null;
 
   function fade(t) {
     return t * t * (3 - 2 * t);
@@ -203,19 +213,37 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     }
   }
 
-  function drawDot(index) {
-    const pixel = pixels[index];
-    const h = Math.max(0, Math.min(1, pixel.h));
+  function dotColor(index) {
+    const h = Math.max(0, Math.min(1, pixels[index].h));
     const glow = glowField.glowAt(index);
     if (glow > 0) {
-      const rgb = mixDotColor(h, glow * GLOW_STRENGTH, glowColor);
-      ctx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
-    } else {
-      const g = Math.round(h * 255);
-      ctx.fillStyle = `rgb(${g}, ${g}, ${g})`;
+      return mixDotColor(h, glow * GLOW_STRENGTH, glowColor);
     }
+    const g = Math.round(h * 255);
+    return [g, g, g];
+  }
+
+  function drawDot(index) {
+    const pixel = pixels[index];
+    const rgb = dotColor(index);
+    ctx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
     ctx.beginPath();
     ctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Punkt während des Übergangs: wächst und hellt auf, bis er Papier ist.
+  function drawCoveredDot(index, level) {
+    const pixel = pixels[index];
+    if (level >= 1) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(pixel.x - cell / 2, pixel.y - cell / 2, cell, cell);
+      return;
+    }
+    const rgb = mixToPaper(dotColor(index), level);
+    ctx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    ctx.beginPath();
+    ctx.arc(pixel.x, pixel.y, coveredRadius(level, radius, cell), 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -233,11 +261,35 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   }
 
   function draw() {
+    if (!wipe && cover >= 1) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      return;
+    }
+
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
 
-    for (let index = 0; index < pixels.length; index += 1) {
-      drawDot(index);
+    if (wipe) {
+      const front = wipeFront(wipe.progress, wipe.maxDistance, wipe.band);
+      for (let index = 0; index < pixels.length; index += 1) {
+        const pixel = pixels[index];
+        const reached = coverLevel(
+          Math.hypot(pixel.x - wipe.x, pixel.y - wipe.y),
+          front,
+          wipe.band
+        );
+        const level = wipe.from + (wipe.to - wipe.from) * reached;
+        if (level <= 0) {
+          drawDot(index);
+        } else {
+          drawCoveredDot(index, level);
+        }
+      }
+    } else {
+      for (let index = 0; index < pixels.length; index += 1) {
+        drawDot(index);
+      }
     }
 
     if (DEBUG_VEC) {
@@ -459,13 +511,30 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     const segments = pendingSegments;
     pendingSegments = [];
     const changed = glowField.step({ dtMs, segments });
-    if (isRunning) {
+
+    let wipeEnded = null;
+    if (wipe) {
+      if (wipe.startTime === null) {
+        wipe.startTime = now;
+      }
+      wipe.progress = Math.min(1, (now - wipe.startTime) / WIPE_DURATION_MS);
+      if (wipe.progress >= 1) {
+        wipeEnded = wipe;
+        cover = wipe.to;
+        wipe = null;
+      }
+    }
+
+    if (isRunning || wipe || wipeEnded || cover >= 1) {
       draw();
     } else {
       drawDots(changed);
     }
+    if (wipeEnded) {
+      wipeEnded.resolve();
+    }
 
-    if (isRunning || changed.length > 0) {
+    if (isRunning || wipe || changed.length > 0) {
       requestFrame();
     } else {
       lastFrameTime = null;
@@ -508,6 +577,10 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     isRunning = false;
     lastPointer = null;
     pendingSegments = [];
+    if (wipe) {
+      wipe.resolve();
+      wipe = null;
+    }
     if (animationFrameId !== null) {
       window.cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
@@ -536,6 +609,44 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   // Zeiger hat die Seite verlassen: die Spur endet hier und klingt aus.
   function clearPointer() {
     lastPointer = null;
+  }
+
+  /**
+   * Deckt das Raster zum weissen Blatt (target 1) oder gibt es wieder frei
+   * (target 0). Die Welle geht von origin aus (Canvas-Koordinaten, sonst von
+   * der Mitte). Das Promise erfüllt sich, wenn der Übergang fertig ist oder
+   * von einem neuen abgelöst wird. instant: ohne Bewegung umschalten.
+   */
+  function wipeTo(target, { origin = null, instant = false } = {}) {
+    const to = target >= 1 ? 1 : 0;
+    if (wipe) {
+      // Ein laufender Übergang gilt als abgeschlossen, der neue löst ihn ab.
+      cover = wipe.to;
+      wipe.resolve();
+      wipe = null;
+    }
+    if (cover === to || instant || width === 0 || height === 0) {
+      cover = to;
+      draw();
+      return Promise.resolve();
+    }
+    const x = origin && Number.isFinite(origin.x) ? origin.x : width / 2;
+    const y = origin && Number.isFinite(origin.y) ? origin.y : height / 2;
+    const maxDistance = farthestCorner(x, y, width, height);
+    return new Promise((resolve) => {
+      wipe = {
+        x,
+        y,
+        from: cover,
+        to,
+        maxDistance,
+        band: Math.max(WIPE_BAND_MIN, maxDistance * WIPE_BAND_RATIO),
+        progress: 0,
+        startTime: null,
+        resolve,
+      };
+      requestFrame();
+    });
   }
 
   function setWindDirection(angleDeg) {
@@ -586,6 +697,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     destroy,
     setPointer,
     clearPointer,
+    wipeTo,
     setWindDirection,
     setNoiseInfluence,
     setTurbulence,

@@ -7,4 +7,6 @@ export default {
   route: 'sanierungsradar',
   isLanding: false,
   title: 'Sanierungsradar',
+  summary: 'Klimaschutz pro Gebäude',
+  domain: 'sanierungsradar.ch',
 };

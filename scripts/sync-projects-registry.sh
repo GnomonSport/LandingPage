@@ -1,6 +1,8 @@
 #!/bin/sh
 # Zweck: Manuelle Synchronisierung der Projektdefinitionen nach projects/registry.js.
 # Quelle: projects/*/meta.js
+# Pflicht je Projekt: route, isLanding. Optional: title, summary (Kurzbeschrieb),
+# domain (Adresse der Anwendung), kind ('page' für Seiten, die kein Projekt sind).
 
 set -eu
 
@@ -34,6 +36,9 @@ for DIR in "$PROJECTS_DIR"/*; do
   ROUTE=$(sed -En "s/^[[:space:]]*route:[[:space:]]*'([^']*)'.*/\\1/p" "$META_PATH" | head -n1)
   LANDING=$(sed -En "s/^[[:space:]]*isLanding:[[:space:]]*(true|false).*/\\1/p" "$META_PATH" | head -n1)
   TITLE=$(sed -En "s/^[[:space:]]*title:[[:space:]]*'([^']*)'.*/\\1/p" "$META_PATH" | head -n1)
+  SUMMARY=$(sed -En "s/^[[:space:]]*summary:[[:space:]]*'([^']*)'.*/\\1/p" "$META_PATH" | head -n1)
+  DOMAIN=$(sed -En "s/^[[:space:]]*domain:[[:space:]]*'([^']*)'.*/\\1/p" "$META_PATH" | head -n1)
+  KIND=$(sed -En "s/^[[:space:]]*kind:[[:space:]]*'([^']*)'.*/\\1/p" "$META_PATH" | head -n1)
 
   if [ -z "$ROUTE" ]; then
     echo "Missing route in $META_PATH" >&2
@@ -65,6 +70,9 @@ for DIR in "$PROJECTS_DIR"/*; do
   printf "    route: '%s',\n" "$ROUTE" >> "$TMP_FILE"
   printf "    isLanding: %s,\n" "$LANDING" >> "$TMP_FILE"
   printf "    title: '%s',\n" "$TITLE" >> "$TMP_FILE"
+  [ -n "$SUMMARY" ] && printf "    summary: '%s',\n" "$SUMMARY" >> "$TMP_FILE"
+  [ -n "$DOMAIN" ] && printf "    domain: '%s',\n" "$DOMAIN" >> "$TMP_FILE"
+  [ -n "$KIND" ] && printf "    kind: '%s',\n" "$KIND" >> "$TMP_FILE"
   printf "    loader: () => import('./%s/index.js'),\n" "$ID" >> "$TMP_FILE"
   printf '%s\n' '  },' >> "$TMP_FILE"
 

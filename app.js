@@ -2,6 +2,8 @@
  * Zweck: App-Start und Laden der Projekte.
  * Verhalten: Lädt das Projekt, dessen Route im URL-Hash steht (#/route);
  * ohne oder mit unbekannter Route das als Landing markierte Projekt.
+ * Beim Wechsel darf die bisherige Seite einen Übergang spielen (leave), die
+ * neue erfährt, von welchem Punkt der Wechsel ausging (origin).
  */
 
 import { getProjectRegistry } from './projects/registry.js';
@@ -71,10 +73,27 @@ function createProjectRouter(registry) {
   const landingDocumentTitle = document.title;
   const projectLinks = registry
     .filter((project) => project.isLanding !== true)
-    .map((project) => ({ title: project.title, href: getProjectHref(project) }));
+    .map((project) => ({
+      id: project.id,
+      title: project.title,
+      summary: project.summary || '',
+      domain: project.domain || '',
+      kind: project.kind || 'project',
+      href: getProjectHref(project),
+    }));
 
   let mounted = null;
   let requestId = 0;
+
+  // Ort des letzten Klicks: von dort geht der Übergang zwischen den Seiten aus.
+  let origin = null;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      origin = { x: event.clientX, y: event.clientY };
+    },
+    true
+  );
 
   async function show(project) {
     // Zuerst zählen: so verfällt auch ein noch laufender Ladevorgang,
@@ -83,6 +102,10 @@ function createProjectRouter(registry) {
     const currentRequestId = requestId;
 
     if (mounted && mounted.project === project) {
+      // Zurück zur angezeigten Seite, während ihr Übergang schon lief.
+      if (typeof mounted.module.restore === 'function') {
+        mounted.module.restore();
+      }
       return;
     }
 
@@ -91,6 +114,13 @@ function createProjectRouter(registry) {
     // Ein späterer Routenwechsel hat diesen Ladevorgang überholt.
     if (currentRequestId !== requestId) {
       return;
+    }
+
+    if (mounted && typeof mounted.module.leave === 'function') {
+      await mounted.module.leave({ origin });
+      if (currentRequestId !== requestId) {
+        return;
+      }
     }
 
     if (typeof projectModule.mount !== 'function') {
@@ -104,14 +134,20 @@ function createProjectRouter(registry) {
     if (siteBrand) {
       siteBrand.hidden = project.isLanding !== true;
     }
-    document.title = project.isLanding ? landingDocumentTitle : project.title;
+    document.title = project.isLanding
+      ? landingDocumentTitle
+      : `${project.title} – ${landingDocumentTitle}`;
 
     projectModule.mount({
       appRoot,
       project,
       projectLinks,
       landingHref: LANDING_HREF,
+      origin,
+      // Wahr, wenn von einer anderen Seite hierher gewechselt wird (nicht beim ersten Laden).
+      entering: mounted !== null,
     });
+    appRoot.scrollTop = 0;
     mounted = { project, module: projectModule };
   }
 

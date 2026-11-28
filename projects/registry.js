@@ -16,6 +16,8 @@ export const projectRegistry = [
     route: 'baurechtbrowser',
     isLanding: false,
     title: 'Baurechtbrowser',
+    summary: 'Schweizer Baurecht pro Parzelle',
+    domain: 'baurechtbrowser.ch',
     loader: () => import('./baurechtbrowser/index.js'),
   },
   {
@@ -23,7 +25,18 @@ export const projectRegistry = [
     route: 'sanierungsradar',
     isLanding: false,
     title: 'Sanierungsradar',
+    summary: 'Klimaschutz pro Gebäude',
+    domain: 'sanierungsradar.ch',
     loader: () => import('./sanierungsradar/index.js'),
+  },
+  {
+    id: 'ueber-uns',
+    route: 'ueber-uns',
+    isLanding: false,
+    title: 'Über uns',
+    summary: 'Wer wir sind und was wir tun',
+    kind: 'page',
+    loader: () => import('./ueber-uns/index.js'),
   },
 ];
 
