@@ -1,4 +1,4 @@
-/* Gnomon Practice – Startseite (schwarzes Punktraster) und Inhaltsseiten (weisses Blatt).
+/* Gnomon Practice – Startseite (Punktraster, schwarz auf Weiss) und Inhaltsseiten (weisses Blatt).
    Das Blatt folgt Präsentation und Offerte: schwarze Helvetica Neue, feine schwarze Linien,
    keine runden Ecken. Neon ist sparsam gesetzt: der angestrichene Titel und der Rahmen um
    das Bild auf «Über uns», der Rahmen um das Bild der Karte unter dem Zeiger und ein
@@ -24,9 +24,9 @@
   /* Firmengrün: Mausspur und Hof um den Schriftzug im Raster, Anstreichungen. */
   --brand-green: #c6ff32;
   /* Startseite: Grund des Rasters und Farbe von Punkten, Schrift und Reglern.
-     Getauscht (Weiss und Schwarz) ergibt sich das Negativ. */
-  --raster-ground: #000000;
-  --raster-ink: #ffffff;
+     Getauscht (Schwarz und Weiss) ergibt sich das Negativ: helle Punkte auf Schwarz. */
+  --raster-ground: #ffffff;
+  --raster-ink: #000000;
   /* Fokusrahmen auf Weiss (das Blau der Präsentation). */
   --focus-blue: #0a5bd8;
 

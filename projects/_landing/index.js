@@ -1,6 +1,6 @@
 /**
  * Zweck: Einstiegspunkt für das Landing-Projekt.
- * Rendert ein rundes Pixelraster (weiss) auf schwarzem Hintergrund im Browserfenster,
+ * Rendert ein rundes Pixelraster (schwarz) auf weissem Hintergrund im Browserfenster,
  * oben den Schalter für den Wind (Start/Pause) mit seinen Reglern, unten die Knöpfe
  * zu den Seiten «Über uns» und «Projekte».
  * Beim Wechsel auf eine Seite wird das Raster zum weissen Blatt (leave): die
@@ -205,7 +205,7 @@ export function mount({ appRoot, projectLinks = [], entering = false }) {
   // Schriftzug und Zeile darunter stehen in index.html, ausserhalb von appRoot.
   // Steht der Zeiger auf dem Schriftzug, leuchten die Punkte rund um ihn und der
   // Hof wächst; steht er auf der Zeile darunter, unterstreicht sie eine Punktreihe.
-  // Die Schrift selbst bleibt weiss.
+  // Die Schrift selbst ändert ihre Farbe nicht.
   function watchHover(element, setMark) {
     if (!element) {
       return () => {};

@@ -4,7 +4,7 @@
  */
 
 import { createGlowField, dotColor, haloPlan, underlinePlan } from './glow.js';
-import { dotThreshold, isOn, switchByLevel } from './halftone.js';
+import { dotThreshold, isOn, switchByLevel, wipeShare } from './halftone.js';
 
 const DOT_GAP = 0;
 const DEBUG_VEC = false;
@@ -18,17 +18,20 @@ const GLOW_HALF_LIFE_MS = 700;
 // werden gesammelt, sonst entstehen bei langsamer Maus Treppenstufen.
 const GLOW_MIN_STROKE_DOTS = 2;
 const GLOW_FALLBACK_COLOR = [198, 255, 50];
-// Farben des Rasters, falls keine mitgegeben werden: weisse Punkte auf Schwarz.
-const GROUND_FALLBACK_COLOR = [0, 0, 0];
-const INK_FALLBACK_COLOR = [255, 255, 255];
+// Farben des Rasters, falls keine mitgegeben werden: schwarze Punkte auf Weiss.
+const GROUND_FALLBACK_COLOR = [255, 255, 255];
+const INK_FALLBACK_COLOR = [0, 0, 0];
+// Radius der Punkte als Anteil der Rasterweite. Gross genug, dass die Punkte den
+// weissen Grund gut decken; sonst geht die Welle im Weiss unter.
+const DOT_RADIUS_RATIO = 0.45;
 // Hof um den Schriftzug: so lange braucht er, um einen Ring (einen Punkt) zu wachsen.
 // Er wächst weiter, solange der Zeiger auf dem Schriftzug steht.
 const HALO_RING_MS = 1000;
 // Unterstreichung: so lange dauert es, bis alle Punkte der Reihe an sind.
 const UNDERLINE_MS = 1200;
-// Übergang Raster <-> weisses Blatt: Dauer. Bewusst ruhig; in dieser Zeit läuft
-// die Welle, und die Punkte schalten nach ihrer Helligkeit.
-const WIPE_DURATION_MS = 2000;
+// Übergang Raster <-> weisses Blatt: Dauer. In dieser Zeit läuft die Welle, und
+// die Punkte schalten nach ihrer Helligkeit: zuerst langsam, dann immer schneller.
+const WIPE_DURATION_MS = 1500;
 // Farbe des Blatts, zu dem das Raster wird.
 const PAPER_COLOR = '#ffffff';
 // Längster Zeitschritt, der dem Leuchten angerechnet wird (z. B. nach Tab-Wechsel).
@@ -49,7 +52,7 @@ export function createRasterController({
   const groundStyle = `rgb(${groundColor[0]}, ${groundColor[1]}, ${groundColor[2]})`;
   const dotSize = Math.max(1, Number(pixelSize) || 1);
   const cell = dotSize + DOT_GAP;
-  const radius = Math.max(1, dotSize * 0.35);
+  const radius = Math.max(1, dotSize * DOT_RADIUS_RATIO);
 
   // --- PARAMETERS ---
   let dir = { x: 1, y: 0.5 };
@@ -554,7 +557,7 @@ export function createRasterController({
       switchByLevel({
         values: brightness,
         switched: wipe.switched,
-        count: Math.round(wipe.progress * pixels.length),
+        count: Math.round(wipeShare(wipe.progress) * pixels.length),
         lowestFirst: wipe.to >= 1,
       });
       if (wipe.progress >= 1) {

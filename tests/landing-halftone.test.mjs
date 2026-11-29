@@ -10,6 +10,7 @@ import {
   dotThreshold,
   isOn,
   switchByLevel,
+  wipeShare,
 } from '../projects/_landing/halftone.js';
 
 test('a dot is only ever on or off, never in between', () => {
@@ -94,4 +95,26 @@ test('about the asked number of dots switches, also on a large raster', () => {
   const darkestLeft = Math.min(...values.filter((value, index) => switched[index] === 0));
   const brightestGone = Math.max(...values.filter((value, index) => switched[index] === 1));
   assert.ok(brightestGone <= darkestLeft + 1 / 2048, 'the switched dots are the darkest ones');
+});
+
+// --- Tempo des Seitenwechsels: langsam beginnen, dann immer schneller ---
+
+test('the change starts with no dot switched and ends with all of them', () => {
+  assert.equal(wipeShare(0), 0);
+  assert.equal(wipeShare(1), 1);
+});
+
+test('the change starts slowly: after a quarter of the time few dots have switched', () => {
+  assert.ok(wipeShare(0.25) > 0 && wipeShare(0.25) < 0.06);
+  assert.ok(wipeShare(0.5) < 0.25);
+});
+
+test('the change keeps getting faster: each quarter switches more dots than the one before', () => {
+  const quarters = [0.25, 0.5, 0.75, 1].map((time, i, all) => wipeShare(time) - wipeShare(i === 0 ? 0 : all[i - 1]));
+  assert.ok(quarters[0] < quarters[1] && quarters[1] < quarters[2] && quarters[2] < quarters[3]);
+});
+
+test('time before the start or after the end is cut off', () => {
+  assert.equal(wipeShare(-0.5), 0);
+  assert.equal(wipeShare(1.5), 1);
 });

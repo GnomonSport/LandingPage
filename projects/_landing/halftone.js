@@ -8,6 +8,8 @@
 
 // Feinheit, mit der die Helligkeit beim Seitenwechsel verglichen wird.
 const LEVELS = 4096;
+// Tempo des Seitenwechsels: je höher, desto langsamer der Beginn und schneller das Ende.
+const WIPE_ACCELERATION = 2.5;
 
 function clamp01(value) {
   return Math.min(1, Math.max(0, value));
@@ -22,6 +24,14 @@ export function dotThreshold(random) {
 // Ein Punkt schaltet, sobald der Stand seine Schwelle erreicht.
 export function isOn(level, threshold) {
   return level >= threshold;
+}
+
+/**
+ * Anteil der Punkte (0..1), die nach dem Anteil time (0..1) der Dauer des
+ * Seitenwechsels geschaltet haben: nach dem Klick langsam, dann immer schneller.
+ */
+export function wipeShare(time) {
+  return Math.pow(clamp01(time), WIPE_ACCELERATION);
 }
 
 /**
