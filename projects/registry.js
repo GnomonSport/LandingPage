@@ -21,6 +21,15 @@ export const projectRegistry = [
     loader: () => import('./baurechtbrowser/index.js'),
   },
   {
+    id: 'projekte',
+    route: 'projekte',
+    isLanding: false,
+    title: 'Projekte',
+    summary: 'Unsere Anwendungen',
+    kind: 'page',
+    loader: () => import('./projekte/index.js'),
+  },
+  {
     id: 'sanierungsradar',
     route: 'sanierungsradar',
     isLanding: false,

@@ -3,7 +3,7 @@
  * Der Gesellschaftszweck in kurzer Form, als weisses Blatt.
  */
 
-import { mountSheet, otherPages } from '../../page.js';
+import { mountSheet, projectRows } from '../../page.js';
 
 const CONTACT_MAIL = 'info@gnomonpractice.com';
 
@@ -37,7 +37,7 @@ const ACTIVITIES = [
 
 let cleanup = null;
 
-export function mount({ appRoot, project, projectLinks = [], landingHref = '#/' }) {
+export function mount({ appRoot, projectLinks = [], landingHref = '#/' }) {
   cleanup = mountSheet({
     appRoot,
     landingHref,
@@ -47,7 +47,7 @@ export function mount({ appRoot, project, projectLinks = [], landingHref = '#/' 
       'Wir entwickeln, bauen und betreiben digitale Werkzeuge, Methoden und Dienstleistungen für private und öffentliche Auftraggeber.',
     ],
     facts: { heading: 'Was wir tun', items: ACTIVITIES },
-    links: { heading: 'Projekte', items: otherPages(projectLinks, project) },
+    links: { heading: 'Projekte', items: projectRows(projectLinks) },
     notes: [
       { label: 'Sitz', lines: [{ text: 'Zürich, Schweiz' }] },
       { label: 'Kontakt', lines: [{ text: CONTACT_MAIL, href: `mailto:${CONTACT_MAIL}` }] },

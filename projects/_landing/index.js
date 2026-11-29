@@ -1,17 +1,18 @@
 /**
  * Zweck: Einstiegspunkt für das Landing-Projekt.
  * Rendert ein rundes Pixelraster (weiss) auf schwarzem Hintergrund im Browserfenster,
- * unten die Liste der Projekte und Seiten.
- * Beim Wechsel auf eine Seite wachsen die Punkte zum weissen Blatt (leave).
+ * oben den Schalter für den Wind (Start/Pause) mit seinen Reglern, unten die Knöpfe
+ * zu den Seiten «Über uns» und «Projekte».
+ * Beim Wechsel auf eine Seite wird das Raster zum weissen Blatt (leave).
  */
 
-import { createLinkRow } from '../../page.js';
+import { createToggleButton } from '../../lib.js';
 import { createRasterController } from './controller.js';
 import { parseHexColor } from './glow.js';
 
 const RASTER_PIXEL_SIZE = 6;
-const CONTACT_MAIL = 'info@gnomonpractice.com';
-const CONTACT_PLACE = 'Zürich, Schweiz';
+// Reihenfolge der Knöpfe unten (Ordnernamen der Seiten); weitere Seiten folgen dahinter.
+const PAGE_ORDER = ['ueber-uns', 'projekte'];
 // Solange das Raster gedeckt ist, sind Schriftzug und Bedienelemente ausgeblendet (style.css).
 const COVERED_CLASS = 'raster-covered';
 
@@ -21,6 +22,136 @@ let transitions = null;
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function pageRank(link) {
+  const rank = PAGE_ORDER.indexOf(link.id);
+  return rank === -1 ? PAGE_ORDER.length : rank;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function createVerticalSlider({
+  label,
+  min,
+  max,
+  initialValue,
+  onInput,
+}) {
+  const root = document.createElement('div');
+  root.style.position = 'relative';
+  root.style.width = '4.8rem';
+  root.style.height = '10.5rem';
+  root.style.isolation = 'isolate';
+  root.style.pointerEvents = 'auto';
+
+  const text = document.createElement('div');
+  text.textContent = label;
+  text.style.position = 'absolute';
+  text.style.top = '0.1rem';
+  text.style.left = '0';
+  text.style.width = '100%';
+  text.style.textAlign = 'center';
+  text.style.fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+  text.style.fontSize = '0.62rem';
+  text.style.fontWeight = '500';
+  text.style.lineHeight = '1';
+  text.style.textTransform = 'lowercase';
+  text.style.color = '#ffffff';
+  text.style.mixBlendMode = 'difference';
+  text.style.pointerEvents = 'none';
+  text.style.display = 'none';
+  root.appendChild(text);
+
+  const track = document.createElement('div');
+  track.style.position = 'absolute';
+  track.style.left = '50%';
+  track.style.top = '1.35rem';
+  track.style.bottom = '0.1rem';
+  track.style.width = '1rem';
+  track.style.transform = 'translateX(-50%)';
+  track.style.border = '1px solid #ffffff';
+  track.style.background = 'transparent';
+  track.style.boxSizing = 'border-box';
+  track.style.cursor = 'ns-resize';
+  root.appendChild(track);
+
+  const fill = document.createElement('div');
+  fill.style.position = 'absolute';
+  fill.style.left = '0';
+  fill.style.right = '0';
+  fill.style.bottom = '0';
+  fill.style.height = '0%';
+  fill.style.background = '#ffffff';
+  track.appendChild(fill);
+
+  const handle = document.createElement('div');
+  handle.style.position = 'absolute';
+  handle.style.left = '50%';
+  handle.style.width = '1.2rem';
+  handle.style.height = '0.2rem';
+  handle.style.border = '1px solid #ffffff';
+  handle.style.background = '#ffffff';
+  handle.style.transform = 'translate(-50%, 50%)';
+  handle.style.bottom = '0%';
+  handle.style.boxSizing = 'border-box';
+  track.appendChild(handle);
+
+  let value = clamp(initialValue, min, max);
+
+  function render() {
+    const t = (value - min) / (max - min);
+    const pct = clamp(t, 0, 1) * 100;
+    fill.style.height = `${pct}%`;
+    handle.style.bottom = `${pct}%`;
+  }
+
+  function setValue(nextValue, emit = true) {
+    value = clamp(nextValue, min, max);
+    render();
+    if (emit) {
+      onInput(value);
+    }
+  }
+
+  function valueFromPointer(clientY) {
+    const rect = track.getBoundingClientRect();
+    const t = clamp((rect.bottom - clientY) / rect.height, 0, 1);
+    return min + (max - min) * t;
+  }
+
+  function handlePointerMove(event) {
+    setValue(valueFromPointer(event.clientY));
+  }
+
+  function handlePointerUp() {
+    window.removeEventListener('pointermove', handlePointerMove);
+    window.removeEventListener('pointerup', handlePointerUp);
+  }
+
+  function handlePointerDown(event) {
+    event.preventDefault();
+    setValue(valueFromPointer(event.clientY));
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  }
+
+  track.addEventListener('pointerdown', handlePointerDown);
+  render();
+
+  return {
+    element: root,
+    setValue(nextValue) {
+      setValue(nextValue, false);
+    },
+    destroy() {
+      track.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    },
+  };
 }
 
 export function mount({ appRoot, projectLinks = [], origin = null, entering = false }) {
@@ -74,37 +205,101 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
   window.addEventListener('blur', handlePointerGone);
   document.documentElement.addEventListener('pointerleave', handlePointerGone);
 
-  // Unten: Projekte, Seiten und Kontakt als Zeilen mit feinen Linien.
-  const panel = document.createElement('nav');
-  panel.className = 'landing-panel landing-chrome row-list';
-  panel.setAttribute('aria-label', 'Projekte und Kontakt');
+  // Oben: Start/Pause für den Wind, darunter die Regler (nur solange er läuft).
+  const topBar = document.createElement('div');
+  topBar.className = 'landing-bar landing-bar-top landing-chrome';
 
-  const projects = projectLinks.filter((link) => link.kind !== 'page');
-  const pages = projectLinks.filter((link) => link.kind === 'page');
-  const rows = [...projects, ...pages].map((link) => ({
-    title: link.title,
-    summary: link.summary,
-    aside: link.domain,
-    href: link.href,
-  }));
-  rows.push({
-    title: 'Kontakt',
-    summary: CONTACT_MAIL,
-    aside: CONTACT_PLACE,
-    href: `mailto:${CONTACT_MAIL}`,
+  const sliderPanel = document.createElement('div');
+  sliderPanel.className = 'landing-sliders';
+  sliderPanel.style.display = 'none';
+
+  const startPauseToggle = createToggleButton({
+    onLabel: 'Pause',
+    offLabel: 'Start',
+    initialState: false,
+    onToggle: ({ isOn }) => {
+      if (isOn) {
+        rasterController.start();
+        sliderPanel.style.display = 'flex';
+      } else {
+        rasterController.pause();
+        sliderPanel.style.display = 'none';
+      }
+    },
   });
-  for (let i = 0; i < rows.length; i += 1) {
-    panel.appendChild(createLinkRow(rows[i]));
-  }
-  appRoot.appendChild(panel);
+  startPauseToggle.element.className = 'landing-button landing-start';
+  topBar.appendChild(startPauseToggle.element);
 
-  // Der Schriftzug steht in der Mitte der Fläche über der Liste.
-  const root = document.documentElement;
-  function updatePanelHeight() {
-    root.style.setProperty('--landing-panel-h', `${panel.offsetHeight}px`);
+  const sliderDefs = [
+    {
+      label: 'wind direction',
+      min: 0,
+      max: 360,
+      initialValue: 26.565,
+      onInput: (value) => rasterController.setWindDirection(value),
+    },
+    {
+      label: 'main direction',
+      min: 0.1,
+      max: 1.0,
+      initialValue: 0.2,
+      onInput: (value) => rasterController.setNoiseInfluence(value),
+    },
+    {
+      label: 'turbulence',
+      min: 0.001,
+      max: 0.1,
+      initialValue: 0.01,
+      onInput: (value) => rasterController.setTurbulence(value),
+    },
+    {
+      label: 'wind strength',
+      min: 10,
+      max: 10000,
+      initialValue: 600,
+      onInput: (value) => rasterController.setWindStrength(value),
+    },
+    {
+      label: 'transfer rate',
+      min: 0.001,
+      max: 0.1,
+      initialValue: 0.003,
+      onInput: (value) => rasterController.setTransferRate(value),
+    },
+    {
+      label: 'smoothness',
+      min: 0.01,
+      max: 0.1,
+      initialValue: 0.1,
+      onInput: (value) => rasterController.setPixelSmooth(value),
+    },
+  ];
+
+  const sliders = sliderDefs.map((definition) => createVerticalSlider(definition));
+  for (let i = 0; i < sliders.length; i += 1) {
+    sliderPanel.appendChild(sliders[i].element);
+    sliders[i].setValue(sliderDefs[i].initialValue);
+    sliderDefs[i].onInput(sliderDefs[i].initialValue);
   }
-  updatePanelHeight();
-  window.addEventListener('resize', updatePanelHeight);
+  topBar.appendChild(sliderPanel);
+  appRoot.appendChild(topBar);
+
+  // Unten: die Knöpfe zu den Seiten, nebeneinander.
+  const bottomBar = document.createElement('nav');
+  bottomBar.className = 'landing-bar landing-bar-bottom landing-links landing-chrome';
+  bottomBar.setAttribute('aria-label', 'Seiten');
+
+  const pages = projectLinks
+    .filter((link) => link.kind === 'page')
+    .sort((a, b) => pageRank(a) - pageRank(b));
+  for (let i = 0; i < pages.length; i += 1) {
+    const pageLink = document.createElement('a');
+    pageLink.className = 'landing-button';
+    pageLink.textContent = pages[i].title;
+    pageLink.href = pages[i].href;
+    bottomBar.appendChild(pageLink);
+  }
+  appRoot.appendChild(bottomBar);
 
   // Übergänge: beim Verlassen wächst das Raster zum weissen Blatt, bei der
   // Rückkehr löst es sich wieder in Punkte auf.
@@ -134,12 +329,15 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
     window.removeEventListener('pointercancel', handlePointerGone);
     window.removeEventListener('blur', handlePointerGone);
     document.documentElement.removeEventListener('pointerleave', handlePointerGone);
-    window.removeEventListener('resize', updatePanelHeight);
-    root.style.removeProperty('--landing-panel-h');
     document.body.classList.remove(COVERED_CLASS);
     transitions = null;
+    startPauseToggle.destroy();
+    for (let i = 0; i < sliders.length; i += 1) {
+      sliders[i].destroy();
+    }
     rasterController.destroy();
-    panel.remove();
+    topBar.remove();
+    bottomBar.remove();
     canvas.remove();
     appRoot.style.background = '';
   };

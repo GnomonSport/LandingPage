@@ -1,7 +1,7 @@
 /* Gnomon Practice – Startseite (schwarzes Punktraster) und Inhaltsseiten (weisses Blatt).
    Das Blatt folgt Präsentation und Offerte: schwarze Helvetica Neue, feine schwarze Linien,
    keine runden Ecken. Neon ist sparsam gesetzt: die angestrichene Aussage je Seite und ein
-   dünner Strich unter dem Titel der Zeile, auf der der Zeiger steht. */
+   dünner Strich unter dem Knopf oder dem Titel der Zeile, auf der der Zeiger steht. */
 :root {
   --font-w-min: 400px;
   --font-w-max: 1400px;
@@ -77,7 +77,7 @@ mark {
 
 #site-brand {
   position: fixed;
-  top: calc(50% - var(--landing-panel-h, 0px) / 2);
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   width: max-content;
@@ -121,15 +121,6 @@ mark {
   pointer-events: auto;
 }
 
-/* Weisse Schrift auf dem Raster steht auf Schwarz, sonst ist sie nicht lesbar. */
-.on-black {
-  background: #000000;
-  color: #ffffff;
-  padding: 0 0.14em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-
 /* Schriftzug und Bedienelemente blenden aus, während das Raster zum Blatt wird. */
 #site-brand,
 .landing-chrome {
@@ -143,33 +134,67 @@ mark {
   transition: opacity 0.5s ease-in-out;
 }
 
-.landing-panel {
+/* Oben der Schalter für den Wind mit seinen Reglern, unten die Knöpfe zu den Seiten. */
+.landing-bar {
   position: absolute;
   left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0 var(--edge);
-  background: #000000;
-  color: #ffffff;
-  border-top: 1px solid #ffffff;
+  width: 100%;
+  padding: 1rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
 }
 
-/* ---------- Zeilen (Startseite und Blatt) ---------- */
+.landing-bar-top {
+  top: 0;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.landing-bar-bottom {
+  bottom: 0;
+  flex-wrap: wrap;
+  gap: 0.2rem var(--secondary-text-size);
+}
+
+.landing-sliders {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.55rem;
+  pointer-events: auto;
+}
+
+.landing-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--font);
+  font-size: var(--secondary-text-size);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  /* Der Knopf unter dem Zeiger: ein dünner Neonstrich darunter. */
+  box-shadow: 0 0.22em 0 -0.1em transparent;
+  transition: box-shadow 0.25s ease-out;
+}
+
+.landing-button:hover,
+.landing-button:focus-visible {
+  box-shadow: 0 0.22em 0 -0.1em var(--brand-green);
+  outline: none;
+}
+
+/* ---------- Zeilen (Blatt) ---------- */
 
 .row-list {
   --line: #000000;
   margin: 0;
   border-bottom: 1px solid var(--line);
-}
-
-/* Auf der Startseite: weisse Linien auf Schwarz, die oberste ist der Rand der Liste. */
-.landing-panel.row-list {
-  --line: #ffffff;
-  border-bottom: 0;
-}
-
-.landing-panel .row:first-child {
-  border-top: 0;
 }
 
 .row {
@@ -420,12 +445,6 @@ a.row:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .landing-panel .row {
-    font-size: 0.9375rem;
-    padding-top: 0.6em;
-    padding-bottom: 0.66em;
-  }
-
   .sheet-head {
     min-height: 60px;
   }
@@ -438,6 +457,7 @@ a.row:focus-visible {
 
   #site-brand,
   .landing-chrome,
+  .landing-button,
   #site-title {
     transition: none;
   }

@@ -21,7 +21,6 @@ function element(tag, className, text) {
 
 /**
  * Zeile einer Liste als Link: Titel, Kurzbeschrieb und rechts eine Angabe.
- * Wird auch auf der Startseite verwendet.
  */
 export function createLinkRow({ title, summary = '', aside = '', href, external = false }) {
   const row = element('a', 'row');
@@ -36,9 +35,12 @@ export function createLinkRow({ title, summary = '', aside = '', href, external 
   return row;
 }
 
+// Abschnitt des Blatts; ohne heading steht die Liste direkt unter der Aussage.
 function createSection(heading) {
   const section = element('section', 'sheet-section');
-  section.appendChild(element('h2', 'sheet-heading', heading));
+  if (heading) {
+    section.appendChild(element('h2', 'sheet-heading', heading));
+  }
   return section;
 }
 
@@ -51,7 +53,8 @@ function createSection(heading) {
  * lead:      Absätze unter der Aussage
  * action:    { label, href } – Knopf zur Anwendung (optional)
  * facts:     { heading, items: [{ label, text }] } – Liste mit Linien (optional)
- * links:     { heading, items: [{ title, summary, aside, href }] } – weitere Seiten (optional)
+ * links:     { heading, label, items: [{ title, summary, aside, href }] } – Zeilen zu
+ *            weiteren Seiten (optional); ohne heading benennt label die Liste für Screenreader
  * notes:     [{ label, lines: [{ text, href }] }] – Angaben am Fuss (optional)
  */
 export function mountSheet({
@@ -136,7 +139,7 @@ export function mountSheet({
   if (links && links.items.length > 0) {
     const section = createSection(links.heading);
     const list = element('nav', 'row-list');
-    list.setAttribute('aria-label', links.heading);
+    list.setAttribute('aria-label', links.heading || links.label || '');
     for (let i = 0; i < links.items.length; i += 1) {
       list.appendChild(createLinkRow(links.items[i]));
     }
@@ -172,14 +175,21 @@ export function mountSheet({
   };
 }
 
+function toRow(link) {
+  return {
+    title: link.title,
+    summary: link.summary || '',
+    aside: link.domain || '',
+    href: link.href,
+  };
+}
+
 // Die übrigen Seiten als Zeilen (ohne die gerade angezeigte).
 export function otherPages(projectLinks, currentProject) {
-  return projectLinks
-    .filter((link) => link.id !== currentProject.id)
-    .map((link) => ({
-      title: link.title,
-      summary: link.summary || '',
-      aside: link.domain || '',
-      href: link.href,
-    }));
+  return projectLinks.filter((link) => link.id !== currentProject.id).map(toRow);
+}
+
+// Nur die Projekte als Zeilen (ohne Seiten wie «Über uns»).
+export function projectRows(projectLinks) {
+  return projectLinks.filter((link) => link.kind !== 'page').map(toRow);
 }
