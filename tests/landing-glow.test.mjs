@@ -8,9 +8,10 @@ import assert from 'node:assert/strict';
 
 import {
   createGlowField,
-  haloDots,
+  haloPlan,
   mixDotColor,
   parseHexColor,
+  underlinePlan,
 } from '../projects/_landing/glow.js';
 
 const GREEN = [198, 255, 50];
@@ -290,65 +291,158 @@ test('a fading trail beside held dots keeps the field unsettled', () => {
   assert.equal(field.isSettled(), false);
 });
 
-// --- Hof: welche Punkte rund um ein Rechteck leuchten ---
+// --- Hof: welche Punkte rund um ein Rechteck leuchten, und ab welcher Reichweite ---
 
 // Rechteck über den Punkten (8..11, 8..11) eines 20 x 20 Rasters mit 6 px Abstand.
 const BOX = { left: 48, top: 48, right: 66, bottom: 66 };
 
-function halo(overrides = {}) {
-  return haloDots({ cols: 20, rows: 20, cell: 6, rect: BOX, chances: [1, 1], random: () => 0.5, ...overrides });
+// Ziehung 0 heisst: jeder Punkt leuchtet, sobald die Reichweite seinen Ring erreicht.
+function plan(overrides = {}) {
+  return haloPlan({ cols: 20, rows: 20, cell: 6, rect: BOX, maxReach: 2, density: 1, random: () => 0, ...overrides });
+}
+
+function reachOf(entries, col, row) {
+  const entry = entries.find((item) => item.index === indexOf(col, row));
+  return entry ? entry.reach : null;
 }
 
 test('the halo leaves the dots under the rectangle alone', () => {
-  const dots = new Set(halo());
+  const entries = plan();
   for (let col = 8; col <= 11; col += 1) {
     for (let row = 8; row <= 11; row += 1) {
-      assert.equal(dots.has(indexOf(col, row)), false, `dot (${col}, ${row}) is under the lettering`);
+      assert.equal(reachOf(entries, col, row), null, `dot (${col}, ${row}) is under the lettering`);
     }
   }
 });
 
-test('with certain chances the halo is every dot in the rings around the rectangle', () => {
-  const dots = halo();
+test('the halo grows outward: a dot lights when the reach arrives at its ring', () => {
+  const entries = plan();
   // Zwei Ringe um 4 x 4 Punkte: 8 x 8 minus 4 x 4.
-  assert.equal(dots.length, 48);
-  assert.equal(new Set(dots).size, 48, 'no dot twice');
-  assert.ok(dots.includes(indexOf(7, 7)), 'corner of the first ring');
-  assert.ok(dots.includes(indexOf(6, 12)), 'second ring on the left');
+  assert.equal(entries.length, 48);
+  assert.equal(new Set(entries.map((item) => item.index)).size, 48, 'no dot twice');
+  assert.equal(reachOf(entries, 7, 9), 1, 'first ring');
+  assert.equal(reachOf(entries, 7, 7), 1, 'corner of the first ring');
+  assert.equal(reachOf(entries, 6, 12), 2, 'second ring');
 });
 
-test('the halo ends after as many rings as there are chances', () => {
-  const dots = new Set(halo());
-  assert.equal(dots.has(indexOf(5, 9)), false);
-  assert.equal(dots.has(indexOf(14, 9)), false);
-  assert.equal(dots.has(indexOf(9, 5)), false);
-});
-
-test('a dot joins the halo only if the draw falls below the chance of its ring', () => {
-  // Erster Ring 80 %, zweiter 30 %; jede Ziehung ergibt 0.5.
-  const dots = new Set(halo({ chances: [0.8, 0.3] }));
-  assert.equal(dots.has(indexOf(7, 9)), true, 'first ring is in');
-  assert.equal(dots.has(indexOf(6, 9)), false, 'second ring is out');
-});
-
-test('the halo is drawn at random: the same ring can hold lit and unlit dots', () => {
-  const draws = [0.1, 0.9];
+test('the plan is sorted, so the dots can be switched on in order', () => {
+  const draws = [0.1, 0.6, 0.3, 0.05, 0.45];
   let n = 0;
-  const dots = halo({ chances: [0.5], random: () => draws[(n += 1) % 2] });
-  assert.equal(dots.length, 10, 'half of the 20 dots of the first ring');
+  const entries = plan({ maxReach: 6, density: 0.7, random: () => draws[(n += 1) % draws.length] });
+  assert.ok(entries.length > 10);
+  for (let i = 1; i < entries.length; i += 1) {
+    assert.ok(entries[i - 1].reach <= entries[i].reach);
+  }
+});
+
+test('the halo ends at its largest reach', () => {
+  const entries = plan({ maxReach: 2 });
+  assert.equal(reachOf(entries, 5, 9), null);
+  assert.equal(reachOf(entries, 14, 9), null);
+  assert.equal(reachOf(entries, 9, 5), null);
+  assert.ok(entries.every((item) => item.reach <= 2));
+});
+
+test('a higher draw makes a dot light later', () => {
+  // Dichte 0.5, Ziehung 0.25: der Punkt im Ring k leuchtet erst bei Reichweite 2 k.
+  const entries = plan({ maxReach: 6, density: 0.5, random: () => 0.25 });
+  assert.ok(Math.abs(reachOf(entries, 7, 9) - 2) < 1e-9, 'first ring at reach 2');
+  assert.ok(Math.abs(reachOf(entries, 6, 9) - 4) < 1e-9, 'second ring at reach 4');
+  assert.ok(Math.abs(reachOf(entries, 5, 9) - 6) < 1e-9, 'third ring at reach 6');
+  assert.equal(reachOf(entries, 4, 9), null, 'fourth ring would need reach 8');
+});
+
+test('a dot whose draw is not below the density never lights', () => {
+  assert.deepEqual(plan({ maxReach: 50, density: 0.5, random: () => 0.5 }), []);
+});
+
+test('the halo is loose: inner rings end up denser than outer ones', () => {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const entries = haloPlan({
+    cols: 200, rows: 200, cell: 6,
+    rect: { left: 300, top: 300, right: 900, bottom: 900 },
+    maxReach: 7, density: 0.7, random,
+  });
+  const perRing = new Map();
+  for (const { index } of entries) {
+    const col = index % 200;
+    const row = Math.floor(index / 200);
+    const ring = Math.max(50 - col, col - 150, 50 - row, row - 150);
+    perRing.set(ring, (perRing.get(ring) || 0) + 1);
+  }
+  assert.ok(perRing.get(1) > perRing.get(3));
+  assert.ok(perRing.get(3) > perRing.get(6));
+  // Ring 1 hat 404 Punkte; am Ende leuchten rund 0.7 * (1 - 1/7) = 60 % davon.
+  assert.ok(perRing.get(1) > 200 && perRing.get(1) < 285, `ring 1 has ${perRing.get(1)} lit dots`);
+});
+
+test('unless a largest reach is given, the halo keeps growing to the edge of the raster', () => {
+  const entries = haloPlan({ cols: 20, rows: 20, cell: 6, rect: BOX, density: 1, random: () => 0 });
+  // Alle Punkte ausser den 16 unter dem Rechteck.
+  assert.equal(entries.length, 384);
+  assert.equal(reachOf(entries, 0, 0), 8, 'the far corner lights when the reach arrives there');
+  assert.equal(reachOf(entries, 19, 19), 8);
 });
 
 test('a halo at the edge of the raster only holds dots that exist', () => {
-  const dots = haloDots({
+  const entries = haloPlan({
     cols: 20, rows: 20, cell: 6,
     rect: { left: 0, top: 0, right: 12, bottom: 12 },
-    chances: [1], random: () => 0,
+    maxReach: 1, density: 1, random: () => 0,
   });
   // Punkte (0..2, 0..2) liegen darunter; der Ring hat nur rechts und unten Platz.
-  assert.equal(dots.length, 7);
-  assert.ok(dots.every((index) => index >= 0 && index < 400));
+  assert.equal(entries.length, 7);
+  assert.ok(entries.every((item) => item.index >= 0 && item.index < 400));
 });
 
 test('without a rectangle there is no halo', () => {
-  assert.deepEqual(haloDots({ cols: 20, rows: 20, cell: 6, rect: null }), []);
+  assert.deepEqual(haloPlan({ cols: 20, rows: 20, cell: 6, rect: null }), []);
+});
+
+// --- Unterstreichung: eine Punktreihe unter einem Rechteck ---
+
+// Rechteck über den Punkten (5..12, 8..9): die Reihe darunter ist Zeile 10.
+const WORD = { left: 30, top: 48, right: 72, bottom: 57 };
+
+function underline(overrides = {}) {
+  return underlinePlan({ cols: 20, rows: 20, cell: 6, rect: WORD, random: () => 0.5, ...overrides });
+}
+
+test('the underline is the row of dots directly below the rectangle', () => {
+  const entries = underline();
+  assert.deepEqual(
+    entries.map((item) => item.index).sort((a, b) => a - b),
+    [5, 6, 7, 8, 9, 10, 11, 12].map((col) => indexOf(col, 10))
+  );
+});
+
+test('the underline is one dot thin and complete: every dot of the row, no other', () => {
+  const entries = underline({ random: Math.random });
+  assert.equal(entries.length, 8);
+  assert.ok(entries.every((item) => Math.floor(item.index / 20) === 10));
+});
+
+test('each underline dot lights at its own drawn moment between 0 and 1, in order', () => {
+  const draws = [0.9, 0.2, 0.6, 0.1, 0.4, 0.8, 0.3, 0.7];
+  let n = -1;
+  const entries = underline({ random: () => draws[(n += 1)] });
+  assert.deepEqual(entries.map((item) => item.reach), [...draws].sort((a, b) => a - b));
+  assert.equal(entries[0].index, indexOf(8, 10), 'the dot that drew 0.1 comes first');
+});
+
+test('an underline that would lie below the raster is empty', () => {
+  assert.deepEqual(underline({ rect: { left: 30, top: 100, right: 72, bottom: 115 } }), []);
+});
+
+test('an underline wider than the raster only holds dots that exist', () => {
+  const entries = underline({ rect: { left: -50, top: 48, right: 500, bottom: 57 } });
+  assert.equal(entries.length, 20);
+});
+
+test('without a rectangle there is no underline', () => {
+  assert.deepEqual(underlinePlan({ cols: 20, rows: 20, cell: 6, rect: null }), []);
 });

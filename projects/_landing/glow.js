@@ -27,36 +27,81 @@ export function mixDotColor(h, glow, color) {
   ];
 }
 
-// Hof: Chance je Ring um das Rechteck, dass ein Punkt leuchtet (innen dicht, aussen locker).
-const HALO_CHANCES = [0.7, 0.45, 0.25, 0.1];
+// Hof: Dichte direkt am Rechteck, wenn der Hof sehr weit gewachsen ist.
+const HALO_DENSITY = 0.7;
 
 /**
- * Punkte rund um ein Rechteck (rect in Pixeln: left, top, right, bottom), die
- * leuchten sollen. Punkte unter dem Rechteck bleiben aus. Darum herum liegen
- * Ringe, je einen Punkt breit; ein Punkt im Ring k leuchtet mit der Chance
- * chances[k - 1]. random liefert Zufallszahlen 0..1 (eine je Punkt in den Ringen).
- * Gibt die Indizes der leuchtenden Punkte zurück.
+ * Plan für den Hof um ein Rechteck (rect in Pixeln: left, top, right, bottom).
+ * Punkte unter dem Rechteck bleiben aus. Darum herum liegen Ringe, je einen Punkt
+ * breit. Der Hof wächst mit der Reichweite r (in Ringen): im Ring k leuchtet dann
+ * der Anteil density * (1 - k / r) der Punkte, also innen dicht und aussen locker.
+ * Welche Punkte das sind, entscheidet random (eine Zahl 0..1 je Punkt).
+ * Gibt [{ index, reach }] zurück, aufsteigend nach reach: der Punkt index schaltet
+ * ein, sobald die Reichweite reach erreicht ist. Ohne maxReach wächst der Hof bis
+ * an den Rand des Rasters; mit maxReach fehlen die Punkte, die erst später leuchten.
  */
-export function haloDots({ cols, rows, cell, rect, chances = HALO_CHANCES, random = Math.random }) {
+export function haloPlan({
+  cols,
+  rows,
+  cell,
+  rect,
+  maxReach = Infinity,
+  density = HALO_DENSITY,
+  random = Math.random,
+}) {
   if (!rect) {
     return [];
   }
-  const reach = chances.length;
   // Punkte, die unter dem Rechteck liegen.
   const c0 = Math.ceil(rect.left / cell);
   const c1 = Math.floor(rect.right / cell);
   const r0 = Math.ceil(rect.top / cell);
   const r1 = Math.floor(rect.bottom / cell);
-  const dots = [];
-  for (let r = Math.max(0, r0 - reach); r <= Math.min(rows - 1, r1 + reach); r += 1) {
-    for (let c = Math.max(0, c0 - reach); c <= Math.min(cols - 1, c1 + reach); c += 1) {
+  const rings = Number.isFinite(maxReach) ? Math.floor(maxReach) : Math.max(cols, rows);
+  const plan = [];
+  for (let r = Math.max(0, r0 - rings); r <= Math.min(rows - 1, r1 + rings); r += 1) {
+    for (let c = Math.max(0, c0 - rings); c <= Math.min(cols - 1, c1 + rings); c += 1) {
       const ring = Math.max(c0 - c, c - c1, r0 - r, r - r1);
-      if (ring >= 1 && random() < chances[ring - 1]) {
-        dots.push(r * cols + c);
+      if (ring < 1) {
+        continue;
+      }
+      const draw = random();
+      if (draw >= density) {
+        continue;
+      }
+      // density * (1 - ring / reach) > draw, nach reach aufgelöst.
+      const reach = ring / (1 - draw / density);
+      if (reach <= maxReach) {
+        plan.push({ index: r * cols + c, reach });
       }
     }
   }
-  return dots;
+  plan.sort((a, b) => a.reach - b.reach);
+  return plan;
+}
+
+/**
+ * Plan für eine Unterstreichung: die Punktreihe direkt unter dem Rechteck (rect in
+ * Pixeln), so breit wie dieses. Jeder Punkt der Reihe schaltet zu seinem eigenen,
+ * mit random gezogenen Zeitpunkt (reach 0..1) ein. Gibt [{ index, reach }] zurück,
+ * aufsteigend nach reach.
+ */
+export function underlinePlan({ cols, rows, cell, rect, random = Math.random }) {
+  if (!rect) {
+    return [];
+  }
+  const row = Math.floor(rect.bottom / cell) + 1;
+  if (row < 0 || row >= rows) {
+    return [];
+  }
+  const c0 = Math.max(0, Math.ceil(rect.left / cell));
+  const c1 = Math.min(cols - 1, Math.floor(rect.right / cell));
+  const plan = [];
+  for (let c = c0; c <= c1; c += 1) {
+    plan.push({ index: row * cols + c, reach: random() });
+  }
+  plan.sort((a, b) => a.reach - b.reach);
+  return plan;
 }
 
 export function parseHexColor(value) {

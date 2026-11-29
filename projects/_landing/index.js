@@ -198,28 +198,40 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
       rasterController.clearPointer();
     }
   }
-  // Steht der Zeiger auf dem Schriftzug, leuchten die Punkte rund um ihn.
-  // Der Schriftzug selbst bleibt weiss. Er steht in index.html, ausserhalb von appRoot.
-  const siteTitle = document.getElementById('site-title');
-  function handleTitleEnter() {
-    const title = siteTitle.getBoundingClientRect();
-    const rect = canvas.getBoundingClientRect();
-    rasterController.setHalo({
-      left: title.left - rect.left,
-      top: title.top - rect.top,
-      right: title.right - rect.left,
-      bottom: title.bottom - rect.top,
-    });
+  // Schriftzug und Zeile darunter stehen in index.html, ausserhalb von appRoot.
+  // Steht der Zeiger auf dem Schriftzug, leuchten die Punkte rund um ihn und der
+  // Hof wächst; steht er auf der Zeile darunter, unterstreicht sie eine Punktreihe.
+  // Die Schrift selbst bleibt weiss.
+  function watchHover(element, setMark) {
+    if (!element) {
+      return () => {};
+    }
+    function handleEnter() {
+      const box = element.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
+      setMark({
+        left: box.left - rect.left,
+        top: box.top - rect.top,
+        right: box.right - rect.left,
+        bottom: box.bottom - rect.top,
+      });
+    }
+    function handleLeave() {
+      setMark(null);
+    }
+    element.addEventListener('pointerenter', handleEnter);
+    element.addEventListener('pointerleave', handleLeave);
+    element.addEventListener('pointercancel', handleLeave);
+    window.addEventListener('blur', handleLeave);
+    return () => {
+      element.removeEventListener('pointerenter', handleEnter);
+      element.removeEventListener('pointerleave', handleLeave);
+      element.removeEventListener('pointercancel', handleLeave);
+      window.removeEventListener('blur', handleLeave);
+    };
   }
-  function handleTitleLeave() {
-    rasterController.setHalo(null);
-  }
-  if (siteTitle) {
-    siteTitle.addEventListener('pointerenter', handleTitleEnter);
-    siteTitle.addEventListener('pointerleave', handleTitleLeave);
-    siteTitle.addEventListener('pointercancel', handleTitleLeave);
-  }
-  window.addEventListener('blur', handleTitleLeave);
+  const unwatchTitle = watchHover(document.getElementById('site-title'), rasterController.setHalo);
+  const unwatchInfo = watchHover(document.getElementById('site-info'), rasterController.setUnderline);
 
   window.addEventListener('pointermove', handlePointerAt);
   window.addEventListener('pointerdown', handlePointerAt);
@@ -352,12 +364,8 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
     window.removeEventListener('pointercancel', handlePointerGone);
     window.removeEventListener('blur', handlePointerGone);
     document.documentElement.removeEventListener('pointerleave', handlePointerGone);
-    if (siteTitle) {
-      siteTitle.removeEventListener('pointerenter', handleTitleEnter);
-      siteTitle.removeEventListener('pointerleave', handleTitleLeave);
-      siteTitle.removeEventListener('pointercancel', handleTitleLeave);
-    }
-    window.removeEventListener('blur', handleTitleLeave);
+    unwatchTitle();
+    unwatchInfo();
     document.body.classList.remove(COVERED_CLASS);
     transitions = null;
     startPauseToggle.destroy();

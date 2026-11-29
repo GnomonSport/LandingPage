@@ -104,13 +104,17 @@ mark {
 }
 
 #site-info {
-  margin: clamp(0.8rem, 1.5vw, 1.2rem) 0 0 0;
+  /* Nur so breit wie der Text, damit das Überfahren und die Unterstreichung
+     aus Punkten genau ihn treffen. */
+  width: fit-content;
+  margin: clamp(0.8rem, 1.5vw, 1.2rem) auto 0;
   font-weight: 500;
   font-size: var(--secondary-text-size);
   line-height: 1.3;
   color: #ffffff;
   user-select: text;
   pointer-events: auto;
+  cursor: default;
 }
 
 /* Schriftzug und Bedienelemente blenden aus, während das Raster zum Blatt wird. */

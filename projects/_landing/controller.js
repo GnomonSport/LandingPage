@@ -3,7 +3,7 @@
  * Hält den Zustand und führt iterative Updates für die Animation aus.
  */
 
-import { createGlowField, haloDots, mixDotColor } from './glow.js';
+import { createGlowField, haloPlan, mixDotColor, underlinePlan } from './glow.js';
 import { dotThreshold, farthestCorner, flipOrder, isOn, patchNoise } from './halftone.js';
 
 const DOT_GAP = 0;
@@ -18,6 +18,11 @@ const GLOW_HALF_LIFE_MS = 700;
 // werden gesammelt, sonst entstehen bei langsamer Maus Treppenstufen.
 const GLOW_MIN_STROKE_DOTS = 2;
 const GLOW_FALLBACK_COLOR = [198, 255, 50];
+// Hof um den Schriftzug: so lange braucht er, um einen Ring (einen Punkt) zu wachsen.
+// Er wächst weiter, solange der Zeiger auf dem Schriftzug steht.
+const HALO_RING_MS = 1000;
+// Unterstreichung: so lange dauert es, bis alle Punkte der Reihe an sind.
+const UNDERLINE_MS = 1200;
 // Übergang Raster <-> weisses Blatt: Dauer. Bewusst ruhig.
 const WIPE_DURATION_MS = 1500;
 // Längster Zeitschritt, der dem Leuchten angerechnet wird (z. B. nach Tab-Wechsel).
@@ -67,8 +72,12 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   let lastPointer = null;
   let pendingSegments = [];
   let lastFrameTime = null;
-  // Hof: Punkte, die voll leuchten, solange der Zeiger auf dem Schriftzug steht.
-  let halo = [];
+  // Marken im Raster (Hof um den Schriftzug, Unterstreichung): Punkte, die nach und
+  // nach einschalten und voll an bleiben, solange die Marke gesetzt ist. Je Marke:
+  // plan (Reihenfolge der Punkte), held (schon eingeschaltet), from (Reichweite zu
+  // Beginn) und unitMs (Zeit je Einheit Reichweite).
+  const marks = new Map();
+  const NO_DOTS = [];
   // Deckung des Rasters: 0 = Punkte, 1 = weisses Blatt. Während des Übergangs
   // steht in wipe, von wo die Welle ausgeht und wohin sie führt.
   let cover = 0;
@@ -501,7 +510,22 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     }
     const segments = pendingSegments;
     pendingSegments = [];
-    const changed = glowField.step({ dtMs, segments, held: halo });
+    let marksGrowing = false;
+    let held = NO_DOTS;
+    for (const mark of marks.values()) {
+      if (mark.startTime === null) {
+        mark.startTime = now;
+      }
+      const reach = mark.from + (now - mark.startTime) / mark.unitMs;
+      while (mark.held.length < mark.plan.length && mark.plan[mark.held.length].reach <= reach) {
+        mark.held.push(mark.plan[mark.held.length].index);
+      }
+      if (mark.held.length < mark.plan.length) {
+        marksGrowing = true;
+      }
+      held = held === NO_DOTS ? mark.held : held.concat(mark.held);
+    }
+    const changed = glowField.step({ dtMs, segments, held });
 
     let wipeEnded = null;
     if (wipe) {
@@ -525,7 +549,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
       wipeEnded.resolve();
     }
 
-    if (isRunning || wipe || changed.length > 0 || !glowField.isSettled()) {
+    if (isRunning || wipe || marksGrowing || changed.length > 0 || !glowField.isSettled()) {
       requestFrame();
     } else {
       lastFrameTime = null;
@@ -548,7 +572,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     glowField = createGlowField({ cols, rows, cell, halfLifeMs: GLOW_HALF_LIFE_MS });
     lastPointer = null;
     pendingSegments = [];
-    halo = [];
+    marks.clear();
     draw();
     requestFrame();
   }
@@ -603,14 +627,34 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     lastPointer = null;
   }
 
+  // Setzt eine Marke (plan) oder nimmt sie weg (plan null).
+  function setMark(key, plan, from, unitMs) {
+    if (plan) {
+      marks.set(key, { plan, held: [], startTime: null, from, unitMs });
+    } else {
+      marks.delete(key);
+    }
+    requestFrame();
+  }
+
   /**
    * Hof um ein Rechteck (Canvas-Koordinaten: left, top, right, bottom), zum
-   * Beispiel um den Schriftzug: zufällig gewählte Punkte rundherum schalten auf
-   * Grün und bleiben an. Ohne Rechteck (null) klingen sie aus wie die Mausspur.
+   * Beispiel um den Schriftzug: zufällig gewählte Punkte rundherum schalten nach
+   * und nach auf Grün, von innen nach aussen, und bleiben an. Der Hof wächst
+   * weiter, solange er gesetzt ist. Ohne Rechteck (null) klingen die Punkte aus
+   * wie die Mausspur.
    */
   function setHalo(rect) {
-    halo = haloDots({ cols, rows, cell, rect });
-    requestFrame();
+    // Reichweite 1 heisst: noch kein Punkt; danach ein Ring je HALO_RING_MS.
+    setMark('halo', rect ? haloPlan({ cols, rows, cell, rect }) : null, 1, HALO_RING_MS);
+  }
+
+  /**
+   * Unterstreichung eines Rechtecks (Canvas-Koordinaten): die Punktreihe direkt
+   * darunter schaltet Punkt für Punkt auf Grün. Ohne Rechteck (null) klingt sie aus.
+   */
+  function setUnderline(rect) {
+    setMark('underline', rect ? underlinePlan({ cols, rows, cell, rect }) : null, 0, UNDERLINE_MS);
   }
 
   /**
@@ -701,6 +745,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     setPointer,
     clearPointer,
     setHalo,
+    setUnderline,
     wipeTo,
     setWindDirection,
     setNoiseInfluence,
