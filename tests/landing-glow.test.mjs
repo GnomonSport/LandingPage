@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import {
   createGlowField,
+  haloDots,
   mixDotColor,
   parseHexColor,
 } from '../projects/_landing/glow.js';
@@ -236,4 +237,118 @@ test('parseHexColor returns null for anything that is not a 6-digit hex colour',
   assert.equal(parseHexColor(''), null);
   assert.equal(parseHexColor('green'), null);
   assert.equal(parseHexColor('#c6f'), null);
+});
+
+// --- Gehaltene Punkte (Hof um den Schriftzug) ---
+
+test('held dots glow at full strength and do not fade while they are held', () => {
+  const field = createField({ halfLifeMs: 500 });
+  const held = [indexOf(4, 4), indexOf(5, 4)];
+  field.step({ dtMs: 0, held });
+  field.step({ dtMs: 5000, held });
+  assert.equal(field.glowAt(indexOf(4, 4)), 1);
+  assert.equal(field.glowAt(indexOf(5, 4)), 1);
+});
+
+test('a held dot is reported when it lights up, and not again while it stays lit', () => {
+  const field = createField();
+  const held = [indexOf(4, 4)];
+  assert.deepEqual(field.step({ dtMs: 0, held }), [indexOf(4, 4)]);
+  assert.deepEqual(field.step({ dtMs: 16, held }), []);
+});
+
+test('once released, held dots fade like the trail', () => {
+  const field = createField({ halfLifeMs: 500 });
+  field.step({ dtMs: 0, held: [indexOf(4, 4)] });
+  field.step({ dtMs: 500 });
+  assert.ok(Math.abs(field.glowAt(indexOf(4, 4)) - 0.5) < 1e-9);
+});
+
+test('held indices outside the raster are ignored', () => {
+  const field = createField();
+  assert.deepEqual(field.step({ dtMs: 0, held: [-1, 400, 9999, 2.5] }), []);
+  assert.equal(field.isIdle(), true);
+});
+
+test('the field is settled when nothing fades: empty, or only held dots', () => {
+  const field = createField({ halfLifeMs: 500 });
+  assert.equal(field.isSettled(), true);
+  field.step({ dtMs: 0, held: [indexOf(4, 4)] });
+  assert.equal(field.isSettled(), true, 'held dots need no further frames');
+  field.step({ dtMs: 0 });
+  assert.equal(field.isSettled(), false, 'a released dot still has to fade');
+  for (let i = 0; i < 40; i += 1) {
+    field.step({ dtMs: 500 });
+  }
+  assert.equal(field.isSettled(), true);
+});
+
+test('a fading trail beside held dots keeps the field unsettled', () => {
+  const field = createField({ halfLifeMs: 500 });
+  const held = [indexOf(4, 4)];
+  field.step({ dtMs: 0, held, segments: [point(60, 60)] });
+  assert.equal(field.isSettled(), false);
+});
+
+// --- Hof: welche Punkte rund um ein Rechteck leuchten ---
+
+// Rechteck über den Punkten (8..11, 8..11) eines 20 x 20 Rasters mit 6 px Abstand.
+const BOX = { left: 48, top: 48, right: 66, bottom: 66 };
+
+function halo(overrides = {}) {
+  return haloDots({ cols: 20, rows: 20, cell: 6, rect: BOX, chances: [1, 1], random: () => 0.5, ...overrides });
+}
+
+test('the halo leaves the dots under the rectangle alone', () => {
+  const dots = new Set(halo());
+  for (let col = 8; col <= 11; col += 1) {
+    for (let row = 8; row <= 11; row += 1) {
+      assert.equal(dots.has(indexOf(col, row)), false, `dot (${col}, ${row}) is under the lettering`);
+    }
+  }
+});
+
+test('with certain chances the halo is every dot in the rings around the rectangle', () => {
+  const dots = halo();
+  // Zwei Ringe um 4 x 4 Punkte: 8 x 8 minus 4 x 4.
+  assert.equal(dots.length, 48);
+  assert.equal(new Set(dots).size, 48, 'no dot twice');
+  assert.ok(dots.includes(indexOf(7, 7)), 'corner of the first ring');
+  assert.ok(dots.includes(indexOf(6, 12)), 'second ring on the left');
+});
+
+test('the halo ends after as many rings as there are chances', () => {
+  const dots = new Set(halo());
+  assert.equal(dots.has(indexOf(5, 9)), false);
+  assert.equal(dots.has(indexOf(14, 9)), false);
+  assert.equal(dots.has(indexOf(9, 5)), false);
+});
+
+test('a dot joins the halo only if the draw falls below the chance of its ring', () => {
+  // Erster Ring 80 %, zweiter 30 %; jede Ziehung ergibt 0.5.
+  const dots = new Set(halo({ chances: [0.8, 0.3] }));
+  assert.equal(dots.has(indexOf(7, 9)), true, 'first ring is in');
+  assert.equal(dots.has(indexOf(6, 9)), false, 'second ring is out');
+});
+
+test('the halo is drawn at random: the same ring can hold lit and unlit dots', () => {
+  const draws = [0.1, 0.9];
+  let n = 0;
+  const dots = halo({ chances: [0.5], random: () => draws[(n += 1) % 2] });
+  assert.equal(dots.length, 10, 'half of the 20 dots of the first ring');
+});
+
+test('a halo at the edge of the raster only holds dots that exist', () => {
+  const dots = haloDots({
+    cols: 20, rows: 20, cell: 6,
+    rect: { left: 0, top: 0, right: 12, bottom: 12 },
+    chances: [1], random: () => 0,
+  });
+  // Punkte (0..2, 0..2) liegen darunter; der Ring hat nur rechts und unten Platz.
+  assert.equal(dots.length, 7);
+  assert.ok(dots.every((index) => index >= 0 && index < 400));
+});
+
+test('without a rectangle there is no halo', () => {
+  assert.deepEqual(haloDots({ cols: 20, rows: 20, cell: 6, rect: null }), []);
 });

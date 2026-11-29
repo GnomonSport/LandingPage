@@ -1,7 +1,7 @@
 /**
- * Zweck: Leuchten der Rasterpunkte rund um den Mauszeiger.
- * Enthält nur Berechnung (kein DOM, kein Canvas): welche Punkte wie stark
- * leuchten, wie das Leuchten abklingt und welche Farbe ein Punkt erhält.
+ * Zweck: Leuchten der Rasterpunkte: die Spur des Mauszeigers und der Hof um
+ * den Schriftzug. Enthält nur Berechnung (kein DOM, kein Canvas): welche Punkte
+ * wie stark leuchten, wie das Leuchten abklingt und welche Farbe ein Punkt erhält.
  */
 
 // Unterhalb dieser Stärke gilt ein Punkt wieder als grau.
@@ -27,6 +27,38 @@ export function mixDotColor(h, glow, color) {
   ];
 }
 
+// Hof: Chance je Ring um das Rechteck, dass ein Punkt leuchtet (innen dicht, aussen locker).
+const HALO_CHANCES = [0.7, 0.45, 0.25, 0.1];
+
+/**
+ * Punkte rund um ein Rechteck (rect in Pixeln: left, top, right, bottom), die
+ * leuchten sollen. Punkte unter dem Rechteck bleiben aus. Darum herum liegen
+ * Ringe, je einen Punkt breit; ein Punkt im Ring k leuchtet mit der Chance
+ * chances[k - 1]. random liefert Zufallszahlen 0..1 (eine je Punkt in den Ringen).
+ * Gibt die Indizes der leuchtenden Punkte zurück.
+ */
+export function haloDots({ cols, rows, cell, rect, chances = HALO_CHANCES, random = Math.random }) {
+  if (!rect) {
+    return [];
+  }
+  const reach = chances.length;
+  // Punkte, die unter dem Rechteck liegen.
+  const c0 = Math.ceil(rect.left / cell);
+  const c1 = Math.floor(rect.right / cell);
+  const r0 = Math.ceil(rect.top / cell);
+  const r1 = Math.floor(rect.bottom / cell);
+  const dots = [];
+  for (let r = Math.max(0, r0 - reach); r <= Math.min(rows - 1, r1 + reach); r += 1) {
+    for (let c = Math.max(0, c0 - reach); c <= Math.min(cols - 1, c1 + reach); c += 1) {
+      const ring = Math.max(c0 - c, c - c1, r0 - r, r - r1);
+      if (ring >= 1 && random() < chances[ring - 1]) {
+        dots.push(r * cols + c);
+      }
+    }
+  }
+  return dots;
+}
+
 export function parseHexColor(value) {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(value).trim());
   if (!match) {
@@ -48,6 +80,8 @@ export function parseHexColor(value) {
 export function createGlowField({ cols, rows, cell, halfLifeMs }) {
   const values = new Float64Array(Math.max(0, cols * rows));
   let active = [];
+  // Anzahl leuchtender Punkte, die nicht gehalten sind und deshalb noch abklingen.
+  let fading = 0;
 
   // Punkte auf den Strecken: pro Schritt entlang der längeren Achse genau einer.
   function collectTouched(segments) {
@@ -74,10 +108,20 @@ export function createGlowField({ cols, rows, cell, halfLifeMs }) {
   /**
    * Ein Zeitschritt: bestehendes Leuchten klingt ab, Punkte entlang der
    * Strecken (segments: [{ from: {x, y}, to: {x, y} }]) leuchten auf.
+   * Die Punkte in held (Indizes) bleiben voll an, solange sie mitgegeben werden.
    * Gibt die Indizes zurück, deren Wert sich geändert hat.
    */
-  function step({ dtMs = 0, segments = [] } = {}) {
+  function step({ dtMs = 0, segments = [], held = [] } = {}) {
     const touched = collectTouched(segments);
+    const heldSet = new Set();
+    for (let i = 0; i < held.length; i += 1) {
+      const index = held[i];
+      if (Number.isInteger(index) && index >= 0 && index < values.length) {
+        touched.add(index);
+        heldSet.add(index);
+      }
+    }
+    const heldCount = heldSet.size;
     const factor = dtMs > 0 ? Math.pow(0.5, dtMs / halfLifeMs) : 1;
     const changed = [];
     const nextActive = [];
@@ -109,6 +153,7 @@ export function createGlowField({ cols, rows, cell, halfLifeMs }) {
     }
 
     active = nextActive;
+    fading = active.length - heldCount;
     return changed;
   }
 
@@ -119,6 +164,10 @@ export function createGlowField({ cols, rows, cell, halfLifeMs }) {
     },
     isIdle() {
       return active.length === 0;
+    },
+    // Ruhig: ohne neue Eingabe ändert sich nichts mehr (nichts klingt ab).
+    isSettled() {
+      return fading === 0;
     },
   };
 }

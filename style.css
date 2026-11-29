@@ -20,7 +20,7 @@
   --secondary-ratio: 0.5;
   --secondary-text-size: calc(var(--title-size) * var(--secondary-ratio));
 
-  /* Firmengrün: Mausspur im Raster, Titel beim Überfahren, Anstreichungen. */
+  /* Firmengrün: Mausspur und Hof um den Schriftzug im Raster, Anstreichungen. */
   --brand-green: #c6ff32;
   /* Fokusrahmen auf Weiss (das Blau der Präsentation). */
   --focus-blue: #0a5bd8;
@@ -88,7 +88,8 @@ mark {
 }
 
 #site-title {
-  /* Nur so breit wie der Schriftzug, damit das Überfahren genau ihn trifft. */
+  /* Nur so breit wie der Schriftzug, damit das Überfahren genau ihn trifft.
+     Beim Überfahren bleibt er weiss; es leuchten die Punkte rund um ihn (Raster). */
   width: fit-content;
   margin: 0 auto;
   font-weight: 700;
@@ -100,15 +101,6 @@ mark {
   user-select: none;
   pointer-events: auto;
   cursor: default;
-  /* Zurück zu Weiss langsam, wie das Abklingen der Punkte. */
-  transition: color 1.4s ease-out;
-}
-
-@media (hover: hover) {
-  #site-title:hover {
-    color: var(--brand-green);
-    transition-duration: 0.15s;
-  }
 }
 
 #site-info {
@@ -457,8 +449,7 @@ a.row:focus-visible {
 
   #site-brand,
   .landing-chrome,
-  .landing-button,
-  #site-title {
+  .landing-button {
     transition: none;
   }
 }

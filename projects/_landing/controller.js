@@ -3,7 +3,7 @@
  * Hält den Zustand und führt iterative Updates für die Animation aus.
  */
 
-import { createGlowField, mixDotColor } from './glow.js';
+import { createGlowField, haloDots, mixDotColor } from './glow.js';
 import { dotThreshold, farthestCorner, flipOrder, isOn, patchNoise } from './halftone.js';
 
 const DOT_GAP = 0;
@@ -67,6 +67,8 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   let lastPointer = null;
   let pendingSegments = [];
   let lastFrameTime = null;
+  // Hof: Punkte, die voll leuchten, solange der Zeiger auf dem Schriftzug steht.
+  let halo = [];
   // Deckung des Rasters: 0 = Punkte, 1 = weisses Blatt. Während des Übergangs
   // steht in wipe, von wo die Welle ausgeht und wohin sie führt.
   let cover = 0;
@@ -499,7 +501,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     }
     const segments = pendingSegments;
     pendingSegments = [];
-    const changed = glowField.step({ dtMs, segments });
+    const changed = glowField.step({ dtMs, segments, held: halo });
 
     let wipeEnded = null;
     if (wipe) {
@@ -523,7 +525,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
       wipeEnded.resolve();
     }
 
-    if (isRunning || wipe || changed.length > 0) {
+    if (isRunning || wipe || changed.length > 0 || !glowField.isSettled()) {
       requestFrame();
     } else {
       lastFrameTime = null;
@@ -546,6 +548,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     glowField = createGlowField({ cols, rows, cell, halfLifeMs: GLOW_HALF_LIFE_MS });
     lastPointer = null;
     pendingSegments = [];
+    halo = [];
     draw();
     requestFrame();
   }
@@ -598,6 +601,16 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
   // Zeiger hat die Seite verlassen: die Spur endet hier und klingt aus.
   function clearPointer() {
     lastPointer = null;
+  }
+
+  /**
+   * Hof um ein Rechteck (Canvas-Koordinaten: left, top, right, bottom), zum
+   * Beispiel um den Schriftzug: zufällig gewählte Punkte rundherum schalten auf
+   * Grün und bleiben an. Ohne Rechteck (null) klingen sie aus wie die Mausspur.
+   */
+  function setHalo(rect) {
+    halo = haloDots({ cols, rows, cell, rect });
+    requestFrame();
   }
 
   /**
@@ -687,6 +700,7 @@ export function createRasterController({ canvas, pixelSize, glowColor = GLOW_FAL
     destroy,
     setPointer,
     clearPointer,
+    setHalo,
     wipeTo,
     setWindDirection,
     setNoiseInfluence,

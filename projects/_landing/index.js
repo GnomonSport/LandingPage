@@ -198,6 +198,29 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
       rasterController.clearPointer();
     }
   }
+  // Steht der Zeiger auf dem Schriftzug, leuchten die Punkte rund um ihn.
+  // Der Schriftzug selbst bleibt weiss. Er steht in index.html, ausserhalb von appRoot.
+  const siteTitle = document.getElementById('site-title');
+  function handleTitleEnter() {
+    const title = siteTitle.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
+    rasterController.setHalo({
+      left: title.left - rect.left,
+      top: title.top - rect.top,
+      right: title.right - rect.left,
+      bottom: title.bottom - rect.top,
+    });
+  }
+  function handleTitleLeave() {
+    rasterController.setHalo(null);
+  }
+  if (siteTitle) {
+    siteTitle.addEventListener('pointerenter', handleTitleEnter);
+    siteTitle.addEventListener('pointerleave', handleTitleLeave);
+    siteTitle.addEventListener('pointercancel', handleTitleLeave);
+  }
+  window.addEventListener('blur', handleTitleLeave);
+
   window.addEventListener('pointermove', handlePointerAt);
   window.addEventListener('pointerdown', handlePointerAt);
   window.addEventListener('pointerup', handlePointerUp);
@@ -329,6 +352,12 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
     window.removeEventListener('pointercancel', handlePointerGone);
     window.removeEventListener('blur', handlePointerGone);
     document.documentElement.removeEventListener('pointerleave', handlePointerGone);
+    if (siteTitle) {
+      siteTitle.removeEventListener('pointerenter', handleTitleEnter);
+      siteTitle.removeEventListener('pointerleave', handleTitleLeave);
+      siteTitle.removeEventListener('pointercancel', handleTitleLeave);
+    }
+    window.removeEventListener('blur', handleTitleLeave);
     document.body.classList.remove(COVERED_CLASS);
     transitions = null;
     startPauseToggle.destroy();
