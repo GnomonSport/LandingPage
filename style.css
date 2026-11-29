@@ -225,13 +225,23 @@ mark {
   border-bottom: 1px solid #000000;
 }
 
-.sheet-back {
+/* Links im Kopf: zur Startseite und zu den übrigen Seiten. In schmalen Fenstern
+   brechen sie untereinander um, statt den Namen rechts zu verdrängen. */
+.sheet-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 1.75em;
+}
+
+.sheet-back,
+.sheet-page {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.sheet-back:hover {
+.sheet-back:hover,
+.sheet-page:hover {
   text-decoration-thickness: 2px;
 }
 

@@ -4,7 +4,7 @@
  * tun, das Bild des Teams und die Namen.
  */
 
-import { mountSheet } from '../../page.js';
+import { mountSheet, otherPages } from '../../page.js';
 
 const TEAM = [
   'Jan Bauer, MSc ETH Arch',
@@ -16,10 +16,11 @@ const TEAM = [
 
 let cleanup = null;
 
-export function mount({ appRoot, landingHref = '#/' }) {
+export function mount({ appRoot, project, projectLinks = [], landingHref = '#/' }) {
   cleanup = mountSheet({
     appRoot,
     landingHref,
+    pages: otherPages(projectLinks, project && project.id),
     statement: { marked: 'Gnomon Practice' },
     // Alles auf einer Seite: Text, Bild und Namen passen ohne Scrollen ins Fenster.
     fit: true,

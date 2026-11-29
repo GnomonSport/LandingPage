@@ -63,10 +63,13 @@ function createCard({ title, summary = '', aside = '', href, external = false, i
  *            Projekte als Karten mit Bild (optional)
  * fit:       wahr, wenn das Blatt ohne Scrollen ins Fenster passen soll; das Bild
  *            wird dafür in der Höhe begrenzt (style.css, .sheet-fit)
+ * pages:     [{ title, href }] – die übrigen Seiten, im Kopf neben dem Link zur
+ *            Startseite anwählbar (optional)
  */
 export function mountSheet({
   appRoot,
   landingHref = '#/',
+  pages = [],
   name = '',
   statement,
   lead = [],
@@ -79,9 +82,17 @@ export function mountSheet({
   const sheet = element('article', fit ? 'sheet sheet-fit' : 'sheet');
 
   const head = element('header', 'sheet-head');
+  const nav = element('nav', 'sheet-nav');
+  nav.setAttribute('aria-label', 'Seiten');
   const back = element('a', 'sheet-back', BACK_LABEL);
   back.href = landingHref;
-  head.appendChild(back);
+  nav.appendChild(back);
+  for (let i = 0; i < pages.length; i += 1) {
+    const pageLink = element('a', 'sheet-page', pages[i].title);
+    pageLink.href = pages[i].href;
+    nav.appendChild(pageLink);
+  }
+  head.appendChild(nav);
   const brand = element('p', 'sheet-brand');
   brand.appendChild(element('b', '', BRAND_NAME));
   brand.appendChild(document.createElement('br'));
@@ -160,6 +171,13 @@ export function mountSheet({
   return () => {
     sheet.remove();
   };
+}
+
+// Die Seiten ausser der angezeigten (currentId), als Links für den Kopf des Blatts.
+export function otherPages(projectLinks, currentId) {
+  return projectLinks
+    .filter((link) => link.kind === 'page' && link.id !== currentId)
+    .map((link) => ({ title: link.title, href: link.href }));
 }
 
 // Nur die Projekte (ohne Seiten wie «Über uns») als Karten mit Bild der Anwendung.
