@@ -7,23 +7,18 @@
 // Unterhalb dieser Stärke gilt ein Punkt wieder als grau.
 const MIN_GLOW = 0.01;
 
-// Wie weit ein leuchtender Punkt zusätzlich aufgehellt wird (0 = gar nicht,
-// 1 = alle Punkte gleich hell). Ohne Aufhellung wirkt das Grün matt.
-const GLOW_LIFT = 0.5;
-
 /**
  * Farbe eines Punkts mit Helligkeit h (0..1) und Leuchtstärke glow (0..1).
- * Ohne Leuchten grau wie bisher. Bei vollem Leuchten das Grün, wobei der Punkt
- * um GLOW_LIFT aufgehellt wird: weisse Punkte werden genau grün, dunkle
- * leuchten mit, bleiben aber dunkler als helle.
+ * Ohne Leuchten grau. Bei vollem Leuchten das Grün in derselben Helligkeit:
+ * ein weisser Punkt wird genau grün, ein dunkler dunkelgrün. So verändert die
+ * Welle im Hintergrund (sie ändert h) grüne Punkte gleich wie graue.
  */
 export function mixDotColor(h, glow, color) {
   const grey = h * 255;
-  const lit = h + (1 - h) * GLOW_LIFT;
   return [
-    Math.round(grey + (color[0] * lit - grey) * glow),
-    Math.round(grey + (color[1] * lit - grey) * glow),
-    Math.round(grey + (color[2] * lit - grey) * glow),
+    Math.round(grey + (color[0] * h - grey) * glow),
+    Math.round(grey + (color[1] * h - grey) * glow),
+    Math.round(grey + (color[2] * h - grey) * glow),
   ];
 }
 

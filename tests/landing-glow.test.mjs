@@ -210,13 +210,17 @@ test('a white dot at full glow is exactly the brand green', () => {
   assert.deepEqual(mixDotColor(1, 1, GREEN), GREEN);
 });
 
-test('a darker dot at full glow is green and lifted halfway towards full brightness', () => {
-  // Helligkeit 0.5 wird zu 0.75, damit das Leuchten gegen das Grau absticht.
-  assert.deepEqual(mixDotColor(0.5, 1, GREEN), [149, 191, 38]);
+test('a green dot is exactly as bright as it would be in grey: half bright, half green', () => {
+  assert.deepEqual(mixDotColor(0.5, 1, GREEN), [99, 128, 25]);
 });
 
-test('even a black dot lights up under the pointer', () => {
-  assert.deepEqual(mixDotColor(0, 1, GREEN), [99, 128, 25]);
+test('a green dot follows the wave like a grey one: its colour scales with its brightness', () => {
+  assert.deepEqual(mixDotColor(0.2, 1, GREEN), [40, 51, 10]);
+  assert.deepEqual(mixDotColor(0.8, 1, GREEN), [158, 204, 40]);
+});
+
+test('a dot the wave has turned black stays black, also when it is green', () => {
+  assert.deepEqual(mixDotColor(0, 1, GREEN), [0, 0, 0]);
 });
 
 test('darker dots stay darker than brighter ones while glowing', () => {
