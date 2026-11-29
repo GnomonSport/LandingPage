@@ -21,6 +21,8 @@ export function mount({ appRoot, landingHref = '#/' }) {
     appRoot,
     landingHref,
     statement: { marked: 'Gnomon Practice' },
+    // Alles auf einer Seite: Text, Bild und Namen passen ohne Scrollen ins Fenster.
+    fit: true,
     lead: [
       'Wir sind eine GmbH aus Zürich: drei Architekten, ein Jurist und ein Umweltdatenwissenschaftler.',
       'Wir entwickeln digitale Werkzeuge für Planung, Bau, Immobilien und Energie, für private und öffentliche Auftraggeber, mit Fokus auf praktischen Nutzen, öffentlichen Mehrwert und langfristige Relevanz.',

@@ -1,7 +1,7 @@
 /**
  * Zweck: Seite «Projekte».
  * Zeigt die Projekte als Karten auf einem weissen Blatt, je mit einem Bild der
- * Anwendung; jede Karte führt zur Projektseite.
+ * Anwendung; jede Karte öffnet die Website des Projekts.
  */
 
 import { mountSheet, projectCards } from '../../page.js';

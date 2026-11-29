@@ -18,12 +18,16 @@ function meta(fields) {
 }
 
 // Legt Projekte in einem leeren Ordner an, führt den Sync aus und lädt die Registry.
-async function syncRegistry(projects) {
+// withoutPage: Projekte, die nur aus meta.js bestehen (kein index.js, also keine eigene Seite).
+async function syncRegistry(projects, { withoutPage = [] } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'registry-sync-'));
   try {
     for (const [id, fields] of Object.entries(projects)) {
       mkdirSync(join(root, 'projects', id), { recursive: true });
       writeFileSync(join(root, 'projects', id, 'meta.js'), meta(fields));
+      if (!withoutPage.includes(id)) {
+        writeFileSync(join(root, 'projects', id, 'index.js'), 'export function mount() {}\n');
+      }
     }
     execFileSync('sh', [SCRIPT], { cwd: root, stdio: 'pipe' });
     const path = join(root, 'projects', 'registry.js');
@@ -93,4 +97,18 @@ test('the file name of a preview picture is carried over when a project defines 
   });
   assert.equal(registry[1].preview, 'preview.webp');
   assert.equal('preview' in registry[2], false);
+});
+
+test('a project without a page of its own (no index.js) is listed without a loader', async () => {
+  const { registry, source } = await syncRegistry(
+    {
+      _landing: LANDING,
+      alpha: ["route: 'alpha'", 'isLanding: false', "title: 'Alpha'", "domain: 'alpha.ch'"],
+      beta: ["route: 'beta'", 'isLanding: false', "title: 'Beta'"],
+    },
+    { withoutPage: ['alpha'] }
+  );
+  assert.deepEqual(registry[1], { id: 'alpha', route: 'alpha', isLanding: false, title: 'Alpha', domain: 'alpha.ch' });
+  assert.doesNotMatch(source, /import\('\.\/alpha\/index\.js'\)/);
+  assert.match(source, /loader: \(\) => import\('\.\/beta\/index\.js'\)/);
 });

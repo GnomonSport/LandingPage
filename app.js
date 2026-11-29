@@ -2,8 +2,8 @@
  * Zweck: App-Start und Laden der Projekte.
  * Verhalten: Lädt das Projekt, dessen Route im URL-Hash steht (#/route);
  * ohne oder mit unbekannter Route das als Landing markierte Projekt.
- * Beim Wechsel darf die bisherige Seite einen Übergang spielen (leave), die
- * neue erfährt, von welchem Punkt der Wechsel ausging (origin).
+ * Projekte ohne eigene Seite (ohne loader) führen direkt auf ihre Website.
+ * Beim Wechsel darf die bisherige Seite einen Übergang spielen (leave).
  */
 
 import { getProjectRegistry } from './projects/registry.js';
@@ -15,8 +15,18 @@ function getLandingProject(registry) {
   return registry.find((project) => project.isLanding === true) || null;
 }
 
+function hasPage(project) {
+  return typeof project.loader === 'function';
+}
+
 function getProjectHref(project) {
-  return project.isLanding ? LANDING_HREF : `#/${project.route}`;
+  if (project.isLanding) {
+    return LANDING_HREF;
+  }
+  if (!hasPage(project) && project.domain) {
+    return `https://${project.domain}`;
+  }
+  return `#/${project.route}`;
 }
 
 function readRouteFromHash() {
@@ -33,7 +43,7 @@ function resolveProject(registry, route) {
   if (!route) {
     return landingProject;
   }
-  return registry.find((project) => project.route === route) || landingProject;
+  return registry.find((project) => project.route === route && hasPage(project)) || landingProject;
 }
 
 function createAppFontScaleController(root = document.documentElement) {
@@ -82,20 +92,12 @@ function createProjectRouter(registry) {
       // Vorschaubild der Anwendung (liegt im Projektordner), falls vorhanden.
       preview: project.preview ? `./projects/${project.id}/${project.preview}` : '',
       href: getProjectHref(project),
+      // Wahr, wenn der Link die Website des Projekts öffnet statt einer Seite hier.
+      external: !hasPage(project),
     }));
 
   let mounted = null;
   let requestId = 0;
-
-  // Ort des letzten Klicks: von dort geht der Übergang zwischen den Seiten aus.
-  let origin = null;
-  window.addEventListener(
-    'pointerdown',
-    (event) => {
-      origin = { x: event.clientX, y: event.clientY };
-    },
-    true
-  );
 
   async function show(project) {
     // Zuerst zählen: so verfällt auch ein noch laufender Ladevorgang,
@@ -119,7 +121,7 @@ function createProjectRouter(registry) {
     }
 
     if (mounted && typeof mounted.module.leave === 'function') {
-      await mounted.module.leave({ origin });
+      await mounted.module.leave();
       if (currentRequestId !== requestId) {
         return;
       }
@@ -145,7 +147,6 @@ function createProjectRouter(registry) {
       project,
       projectLinks,
       landingHref: LANDING_HREF,
-      origin,
       // Wahr, wenn von einer anderen Seite hierher gewechselt wird (nicht beim ersten Laden).
       entering: mounted !== null,
     });

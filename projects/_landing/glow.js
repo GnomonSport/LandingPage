@@ -8,17 +8,18 @@
 const MIN_GLOW = 0.01;
 
 /**
- * Farbe eines Punkts mit Helligkeit h (0..1) und Leuchtstärke glow (0..1).
- * Ohne Leuchten grau. Bei vollem Leuchten das Grün in derselben Helligkeit:
- * ein weisser Punkt wird genau grün, ein dunkler dunkelgrün. So verändert die
- * Welle im Hintergrund (sie ändert h) grüne Punkte gleich wie graue.
+ * Farbe eines Punkts mit Helligkeit h (0..1): bei 0 der Grund (der Punkt ist
+ * nicht zu sehen), bei 1 die volle Farbe. color ist die Farbe des Punkts (die
+ * Rasterfarbe oder das Grün), ground die Farbe des Grunds. Weil nur h die Farbe
+ * abstuft, verändert die Welle im Hintergrund (sie ändert h) grüne Punkte gleich
+ * wie alle anderen, auf schwarzem wie auf weissem Grund.
  */
-export function mixDotColor(h, glow, color) {
-  const grey = h * 255;
+export function dotColor(h, color, ground) {
+  const t = Math.min(1, Math.max(0, h));
   return [
-    Math.round(grey + (color[0] * h - grey) * glow),
-    Math.round(grey + (color[1] * h - grey) * glow),
-    Math.round(grey + (color[2] * h - grey) * glow),
+    Math.round(ground[0] + (color[0] - ground[0]) * t),
+    Math.round(ground[1] + (color[1] - ground[1]) * t),
+    Math.round(ground[2] + (color[2] - ground[2]) * t),
   ];
 }
 

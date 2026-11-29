@@ -3,7 +3,8 @@
  * Rendert ein rundes Pixelraster (weiss) auf schwarzem Hintergrund im Browserfenster,
  * oben den Schalter für den Wind (Start/Pause) mit seinen Reglern, unten die Knöpfe
  * zu den Seiten «Über uns» und «Projekte».
- * Beim Wechsel auf eine Seite wird das Raster zum weissen Blatt (leave).
+ * Beim Wechsel auf eine Seite wird das Raster zum weissen Blatt (leave): die
+ * Welle läuft, und die Punkte schalten nach ihrer Helligkeit.
  */
 
 import { createToggleButton } from '../../lib.js';
@@ -59,7 +60,7 @@ function createVerticalSlider({
   text.style.fontWeight = '500';
   text.style.lineHeight = '1';
   text.style.textTransform = 'lowercase';
-  text.style.color = '#ffffff';
+  text.style.color = 'var(--raster-ink)';
   text.style.mixBlendMode = 'difference';
   text.style.pointerEvents = 'none';
   text.style.display = 'none';
@@ -72,7 +73,7 @@ function createVerticalSlider({
   track.style.bottom = '0.1rem';
   track.style.width = '1rem';
   track.style.transform = 'translateX(-50%)';
-  track.style.border = '1px solid #ffffff';
+  track.style.border = '1px solid var(--raster-ink)';
   track.style.background = 'transparent';
   track.style.boxSizing = 'border-box';
   track.style.cursor = 'ns-resize';
@@ -84,7 +85,7 @@ function createVerticalSlider({
   fill.style.right = '0';
   fill.style.bottom = '0';
   fill.style.height = '0%';
-  fill.style.background = '#ffffff';
+  fill.style.background = 'var(--raster-ink)';
   track.appendChild(fill);
 
   const handle = document.createElement('div');
@@ -92,8 +93,8 @@ function createVerticalSlider({
   handle.style.left = '50%';
   handle.style.width = '1.2rem';
   handle.style.height = '0.2rem';
-  handle.style.border = '1px solid #ffffff';
-  handle.style.background = '#ffffff';
+  handle.style.border = '1px solid var(--raster-ink)';
+  handle.style.background = 'var(--raster-ink)';
   handle.style.transform = 'translate(-50%, 50%)';
   handle.style.bottom = '0%';
   handle.style.boxSizing = 'border-box';
@@ -154,9 +155,14 @@ function createVerticalSlider({
   };
 }
 
-export function mount({ appRoot, projectLinks = [], origin = null, entering = false }) {
+export function mount({ appRoot, projectLinks = [], entering = false }) {
   appRoot.textContent = '';
-  appRoot.style.background = '#000000';
+  // Farben aus style.css: Grund und Punkte des Rasters, dazu das Firmengrün.
+  const rootStyle = getComputedStyle(document.documentElement);
+  const groundColor = parseHexColor(rootStyle.getPropertyValue('--raster-ground'));
+  const inkColor = parseHexColor(rootStyle.getPropertyValue('--raster-ink'));
+  const brandGreen = parseHexColor(rootStyle.getPropertyValue('--brand-green'));
+  appRoot.style.background = 'var(--raster-ground)';
 
   // Rückkehr von einem Blatt: die Seite beginnt gedeckt (weiss, ohne Schrift)
   // und löst sich dann in Punkte auf. Die Klasse muss vor dem Aufbau stehen,
@@ -172,14 +178,12 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
   canvas.setAttribute('aria-hidden', 'true');
   appRoot.appendChild(canvas);
 
-  // Das Grün kommt aus style.css (--brand-green), damit Raster und Titel dasselbe verwenden.
-  const brandGreen = parseHexColor(
-    getComputedStyle(document.documentElement).getPropertyValue('--brand-green')
-  );
   const rasterController = createRasterController({
     canvas,
     pixelSize: RASTER_PIXEL_SIZE,
     ...(brandGreen ? { glowColor: brandGreen } : {}),
+    ...(groundColor ? { groundColor } : {}),
+    ...(inkColor ? { inkColor } : {}),
   });
   rasterController.resize();
   window.addEventListener('resize', rasterController.resize);
@@ -339,9 +343,9 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
   // Übergänge: beim Verlassen wächst das Raster zum weissen Blatt, bei der
   // Rückkehr löst es sich wieder in Punkte auf.
   transitions = {
-    leave(from) {
+    leave() {
       document.body.classList.add(COVERED_CLASS);
-      return rasterController.wipeTo(1, { origin: from, instant: prefersReducedMotion() });
+      return rasterController.wipeTo(1, { instant: prefersReducedMotion() });
     },
     restore() {
       document.body.classList.remove(COVERED_CLASS);
@@ -352,7 +356,7 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
     rasterController.wipeTo(1, { instant: true });
     window.requestAnimationFrame(() => {
       document.body.classList.remove(COVERED_CLASS);
-      rasterController.wipeTo(0, { origin, instant: prefersReducedMotion() });
+      rasterController.wipeTo(0, { instant: prefersReducedMotion() });
     });
   }
 
@@ -381,8 +385,8 @@ export function mount({ appRoot, projectLinks = [], origin = null, entering = fa
 }
 
 // Vor dem Wechsel auf eine andere Seite: das Raster wird zum weissen Blatt.
-export function leave({ origin = null } = {}) {
-  return transitions ? transitions.leave(origin) : Promise.resolve();
+export function leave() {
+  return transitions ? transitions.leave() : Promise.resolve();
 }
 
 // Der Wechsel wurde abgebrochen: zurück zum Raster.

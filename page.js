@@ -1,5 +1,5 @@
 /**
- * Zweck: Aufbau der weissen Inhaltsseiten («Blatt») für Projekte und «Über uns».
+ * Zweck: Aufbau der weissen Inhaltsseiten («Blatt») für «Projekte» und «Über uns».
  * Gestaltung wie Präsentation und Offerte von Gnomon Practice: weisser Grund,
  * schwarze Helvetica, feine Linien, Neon als einziger Akzent (style.css, .sheet).
  */
@@ -20,28 +20,17 @@ function element(tag, className, text) {
 }
 
 /**
- * Zeile einer Liste als Link: Titel, Kurzbeschrieb und rechts eine Angabe.
- */
-export function createLinkRow({ title, summary = '', aside = '', href, external = false }) {
-  const row = element('a', 'row');
-  row.href = href;
-  if (external) {
-    row.target = '_blank';
-    row.rel = 'noopener';
-  }
-  row.appendChild(element('b', 'row-title', title));
-  row.appendChild(element('span', 'row-text', summary));
-  row.appendChild(element('span', 'row-aside', aside));
-  return row;
-}
-
-/**
  * Karte eines Projekts als Link, wie in der Präsentation: Adresse, Name,
- * Kurzbeschrieb und darunter ein Bild der Anwendung.
+ * Kurzbeschrieb und darunter ein Bild der Anwendung. external: der Link führt
+ * auf eine andere Website und öffnet in einem neuen Tab.
  */
-function createCard({ title, summary = '', aside = '', href, image = '', imageAlt = '' }) {
+function createCard({ title, summary = '', aside = '', href, external = false, image = '', imageAlt = '' }) {
   const card = element('a', 'card');
   card.href = href;
+  if (external) {
+    card.target = '_blank';
+    card.rel = 'noopener';
+  }
   if (aside) {
     card.appendChild(element('span', 'card-aside', aside));
   }
@@ -61,48 +50,33 @@ function createCard({ title, summary = '', aside = '', href, image = '', imageAl
   return card;
 }
 
-// Abschnitt des Blatts; ohne heading steht die Liste direkt unter der Aussage.
-function createSection(heading) {
-  const section = element('section', 'sheet-section');
-  if (heading) {
-    section.appendChild(element('h2', 'sheet-heading', heading));
-  }
-  return section;
-}
-
 /**
  * Baut ein Blatt und hängt es in appRoot ein. Gibt eine Funktion zum Entfernen zurück.
  *
- * name:      Name über der Aussage (Projekt oder Firma; optional)
+ * name:      Name über der Aussage (optional)
  * statement: { before, marked, after } – die Aussage; alle Teile optional,
  *            marked ist mit Neon angestrichen
  * lead:      Absätze unter der Aussage
- * figure:    { image, alt, lines } – Bild mit Neonrahmen neben den Absätzen,
- *            darunter Zeilen, z. B. die Namen der Abgebildeten (optional)
- * cards:     { label, items: [{ title, summary, aside, href, image, imageAlt }] } –
+ * figure:    { image, alt, width, height, lines } – Bild mit Neonrahmen neben den
+ *            Absätzen, darunter Zeilen, z. B. die Namen der Abgebildeten (optional)
+ * cards:     { label, items: [{ title, summary, aside, href, external, image, imageAlt }] } –
  *            Projekte als Karten mit Bild (optional)
- * action:    { label, href } – Knopf zur Anwendung (optional)
- * facts:     { heading, items: [{ label, text }] } – Liste mit Linien (optional)
- * links:     { heading, label, items: [{ title, summary, aside, href }] } – Zeilen zu
- *            weiteren Seiten (optional); ohne heading benennt label die Liste für Screenreader
- * notes:     [{ label, lines: [{ text, href }] }] – Angaben am Fuss (optional)
+ * fit:       wahr, wenn das Blatt ohne Scrollen ins Fenster passen soll; das Bild
+ *            wird dafür in der Höhe begrenzt (style.css, .sheet-fit)
  */
 export function mountSheet({
   appRoot,
   landingHref = '#/',
-  name,
+  name = '',
   statement,
   lead = [],
   figure = null,
   cards = null,
-  action = null,
-  facts = null,
-  links = null,
-  notes = [],
+  fit = false,
 }) {
   appRoot.textContent = '';
 
-  const sheet = element('article', 'sheet');
+  const sheet = element('article', fit ? 'sheet sheet-fit' : 'sheet');
 
   const head = element('header', 'sheet-head');
   const back = element('a', 'sheet-back', BACK_LABEL);
@@ -180,60 +154,6 @@ export function mountSheet({
     body.appendChild(grid);
   }
 
-  if (action) {
-    const actionLine = element('p', 'sheet-action-line');
-    const actionLink = element('a', 'sheet-action', action.label);
-    actionLink.href = action.href;
-    actionLink.target = '_blank';
-    actionLink.rel = 'noopener';
-    actionLine.appendChild(actionLink);
-    body.appendChild(actionLine);
-  }
-
-  if (facts && facts.items.length > 0) {
-    const section = createSection(facts.heading);
-    const list = element('dl', 'row-list');
-    for (let i = 0; i < facts.items.length; i += 1) {
-      const row = element('div', 'row row-fact');
-      row.appendChild(element('dt', 'row-title', facts.items[i].label));
-      row.appendChild(element('dd', 'row-text', facts.items[i].text));
-      list.appendChild(row);
-    }
-    section.appendChild(list);
-    body.appendChild(section);
-  }
-
-  if (links && links.items.length > 0) {
-    const section = createSection(links.heading);
-    const list = element('nav', 'row-list');
-    list.setAttribute('aria-label', links.heading || links.label || '');
-    for (let i = 0; i < links.items.length; i += 1) {
-      list.appendChild(createLinkRow(links.items[i]));
-    }
-    section.appendChild(list);
-    body.appendChild(section);
-  }
-
-  if (notes.length > 0) {
-    const footer = element('footer', 'sheet-notes');
-    for (let i = 0; i < notes.length; i += 1) {
-      const note = element('div', 'sheet-note');
-      note.appendChild(element('b', '', notes[i].label));
-      for (let j = 0; j < notes[i].lines.length; j += 1) {
-        const line = notes[i].lines[j];
-        if (line.href) {
-          const link = element('a', '', line.text);
-          link.href = line.href;
-          note.appendChild(link);
-        } else {
-          note.appendChild(element('span', '', line.text));
-        }
-      }
-      footer.appendChild(note);
-    }
-    body.appendChild(footer);
-  }
-
   sheet.appendChild(body);
   appRoot.appendChild(sheet);
 
@@ -242,26 +162,16 @@ export function mountSheet({
   };
 }
 
-function toRow(link) {
-  return {
-    title: link.title,
-    summary: link.summary || '',
-    aside: link.domain || '',
-    href: link.href,
-  };
-}
-
-// Die übrigen Seiten als Zeilen (ohne die gerade angezeigte).
-export function otherPages(projectLinks, currentProject) {
-  return projectLinks.filter((link) => link.id !== currentProject.id).map(toRow);
-}
-
 // Nur die Projekte (ohne Seiten wie «Über uns») als Karten mit Bild der Anwendung.
 export function projectCards(projectLinks) {
   return projectLinks
     .filter((link) => link.kind !== 'page')
     .map((link) => ({
-      ...toRow(link),
+      title: link.title,
+      summary: link.summary || '',
+      aside: link.domain || '',
+      href: link.href,
+      external: link.external === true,
       image: link.preview || '',
       imageAlt: link.domain ? `Ansicht von ${link.domain}` : `Ansicht von ${link.title}`,
     }));

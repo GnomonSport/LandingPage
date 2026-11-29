@@ -4,6 +4,7 @@
 # Pflicht je Projekt: route, isLanding. Optional: title, summary (Kurzbeschrieb),
 # domain (Adresse der Anwendung), kind ('page' für Seiten, die kein Projekt sind),
 # preview (Dateiname eines Vorschaubilds im Projektordner).
+# Ein Projekt ohne index.js hat keine eigene Seite und erhält keinen loader.
 
 set -eu
 
@@ -76,7 +77,7 @@ for DIR in "$PROJECTS_DIR"/*; do
   [ -n "$DOMAIN" ] && printf "    domain: '%s',\n" "$DOMAIN" >> "$TMP_FILE"
   [ -n "$KIND" ] && printf "    kind: '%s',\n" "$KIND" >> "$TMP_FILE"
   [ -n "$PREVIEW" ] && printf "    preview: '%s',\n" "$PREVIEW" >> "$TMP_FILE"
-  printf "    loader: () => import('./%s/index.js'),\n" "$ID" >> "$TMP_FILE"
+  [ -f "$DIR/index.js" ] && printf "    loader: () => import('./%s/index.js'),\n" "$ID" >> "$TMP_FILE"
   printf '%s\n' '  },' >> "$TMP_FILE"
 
   COUNT=$((COUNT + 1))

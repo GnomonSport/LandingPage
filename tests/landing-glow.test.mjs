@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   createGlowField,
   haloPlan,
-  mixDotColor,
+  dotColor,
   parseHexColor,
   underlinePlan,
 } from '../projects/_landing/glow.js';
@@ -201,36 +201,46 @@ test('a stroke that leaves the raster only lights dots that exist', () => {
   assert.equal(field.glowAt(indexOf(0, 3)), 0);
 });
 
-test('without glow a dot keeps its grey', () => {
-  assert.deepEqual(mixDotColor(1, 0, GREEN), [255, 255, 255]);
-  assert.deepEqual(mixDotColor(0.5, 0, GREEN), [128, 128, 128]);
+// --- Farbe eines Punkts: vom Grund (h = 0) zur Farbe (h = 1) ---
+
+const BLACK = [0, 0, 0];
+const WHITE = [255, 255, 255];
+
+test('on black ground a plain dot runs from black to white with its brightness', () => {
+  assert.deepEqual(dotColor(0, WHITE, BLACK), [0, 0, 0]);
+  assert.deepEqual(dotColor(0.5, WHITE, BLACK), [128, 128, 128]);
+  assert.deepEqual(dotColor(1, WHITE, BLACK), [255, 255, 255]);
 });
 
-test('a white dot at full glow is exactly the brand green', () => {
-  assert.deepEqual(mixDotColor(1, 1, GREEN), GREEN);
+test('a full dot in green is exactly the brand green', () => {
+  assert.deepEqual(dotColor(1, GREEN, BLACK), GREEN);
 });
 
-test('a green dot is exactly as bright as it would be in grey: half bright, half green', () => {
-  assert.deepEqual(mixDotColor(0.5, 1, GREEN), [99, 128, 25]);
+test('a green dot follows the wave like a plain one: its colour scales with its brightness', () => {
+  assert.deepEqual(dotColor(0.5, GREEN, BLACK), [99, 128, 25]);
+  assert.deepEqual(dotColor(0.2, GREEN, BLACK), [40, 51, 10]);
+  assert.deepEqual(dotColor(0.8, GREEN, BLACK), [158, 204, 40]);
 });
 
-test('a green dot follows the wave like a grey one: its colour scales with its brightness', () => {
-  assert.deepEqual(mixDotColor(0.2, 1, GREEN), [40, 51, 10]);
-  assert.deepEqual(mixDotColor(0.8, 1, GREEN), [158, 204, 40]);
+test('a dot the wave has emptied is the ground itself, also when it is green', () => {
+  assert.deepEqual(dotColor(0, GREEN, BLACK), BLACK);
+  assert.deepEqual(dotColor(0, GREEN, WHITE), WHITE);
 });
 
-test('a dot the wave has turned black stays black, also when it is green', () => {
-  assert.deepEqual(mixDotColor(0, 1, GREEN), [0, 0, 0]);
+test('on white ground the same dots are the negative: from white to black', () => {
+  assert.deepEqual(dotColor(0, BLACK, WHITE), [255, 255, 255]);
+  assert.deepEqual(dotColor(0.5, BLACK, WHITE), [128, 128, 128]);
+  assert.deepEqual(dotColor(1, BLACK, WHITE), [0, 0, 0]);
 });
 
-test('darker dots stay darker than brighter ones while glowing', () => {
-  const dark = mixDotColor(0.2, 1, GREEN);
-  const bright = mixDotColor(0.8, 1, GREEN);
-  assert.ok(dark[1] < bright[1]);
+test('on white ground a green dot runs from white to the brand green', () => {
+  assert.deepEqual(dotColor(1, GREEN, WHITE), GREEN);
+  assert.deepEqual(dotColor(0.5, GREEN, WHITE), [227, 255, 153]);
 });
 
-test('half glow lies halfway between grey and green', () => {
-  assert.deepEqual(mixDotColor(1, 0.5, GREEN), [227, 255, 153]);
+test('brightness beyond 0..1 is cut off', () => {
+  assert.deepEqual(dotColor(1.8, WHITE, BLACK), [255, 255, 255]);
+  assert.deepEqual(dotColor(-0.3, WHITE, BLACK), [0, 0, 0]);
 });
 
 test('parseHexColor reads the green from the stylesheet value', () => {

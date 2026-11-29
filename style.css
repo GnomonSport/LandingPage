@@ -1,7 +1,8 @@
 /* Gnomon Practice – Startseite (schwarzes Punktraster) und Inhaltsseiten (weisses Blatt).
    Das Blatt folgt Präsentation und Offerte: schwarze Helvetica Neue, feine schwarze Linien,
-   keine runden Ecken. Neon ist sparsam gesetzt: die angestrichene Aussage je Seite und ein
-   dünner Strich unter dem Knopf oder dem Titel der Zeile, auf der der Zeiger steht. */
+   keine runden Ecken. Neon ist sparsam gesetzt: der angestrichene Titel und der Rahmen um
+   das Bild auf «Über uns», der Rahmen um das Bild der Karte unter dem Zeiger und ein
+   dünner Strich unter dem Knopf, auf dem der Zeiger steht. */
 :root {
   --font-w-min: 400px;
   --font-w-max: 1400px;
@@ -22,6 +23,10 @@
 
   /* Firmengrün: Mausspur und Hof um den Schriftzug im Raster, Anstreichungen. */
   --brand-green: #c6ff32;
+  /* Startseite: Grund des Rasters und Farbe von Punkten, Schrift und Reglern.
+     Getauscht (Weiss und Schwarz) ergibt sich das Negativ. */
+  --raster-ground: #000000;
+  --raster-ink: #ffffff;
   /* Fokusrahmen auf Weiss (das Blau der Präsentation). */
   --focus-blue: #0a5bd8;
 
@@ -49,7 +54,7 @@ body,
 
 body {
   overflow: hidden;
-  background: #000000;
+  background: var(--raster-ground);
   font-family: var(--font);
   -webkit-text-size-adjust: 100%;
 }
@@ -97,7 +102,7 @@ mark {
   line-height: 0.95;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #ffffff;
+  color: var(--raster-ink);
   user-select: none;
   pointer-events: auto;
   cursor: default;
@@ -111,7 +116,7 @@ mark {
   font-weight: 500;
   font-size: var(--secondary-text-size);
   line-height: 1.3;
-  color: #ffffff;
+  color: var(--raster-ink);
   user-select: text;
   pointer-events: auto;
   cursor: default;
@@ -166,7 +171,7 @@ mark {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #ffffff;
+  color: var(--raster-ink);
   font-family: var(--font);
   font-size: var(--secondary-text-size);
   font-weight: 500;
@@ -182,64 +187,6 @@ mark {
 .landing-button:hover,
 .landing-button:focus-visible {
   box-shadow: 0 0.22em 0 -0.1em var(--brand-green);
-  outline: none;
-}
-
-/* ---------- Zeilen (Blatt) ---------- */
-
-.row-list {
-  --line: #000000;
-  margin: 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-  column-gap: var(--edge);
-  align-items: baseline;
-  margin: 0;
-  padding: 0.72em 0 0.8em;
-  border-top: 1px solid var(--line);
-  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
-  line-height: 1.28;
-  font-weight: 500;
-  color: inherit;
-  text-decoration: none;
-}
-
-.row-title {
-  font-weight: 700;
-  margin: 0;
-  /* Nur so breit wie der Titel, damit der Strich beim Überfahren darunter passt. */
-  width: fit-content;
-  box-shadow: 0 0.22em 0 -0.1em transparent;
-  transition: box-shadow 0.25s ease-out;
-}
-
-.row-text {
-  margin: 0;
-  min-width: 0;
-  max-width: 46em;
-}
-
-.row-aside {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  min-width: 0;
-}
-
-.row-fact {
-  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 3fr);
-}
-
-/* Die Zeile unter dem Zeiger: ein dünner Neonstrich unter dem Titel. */
-a.row:hover .row-title,
-a.row:focus-visible .row-title {
-  box-shadow: 0 0.22em 0 -0.1em var(--brand-green);
-}
-
-a.row:focus-visible {
   outline: none;
 }
 
@@ -262,10 +209,6 @@ a.row:focus-visible {
 .sheet a:focus-visible {
   outline: 2px solid var(--focus-blue);
   outline-offset: 3px;
-}
-
-.sheet a.row:focus-visible {
-  outline: none;
 }
 
 .sheet-head {
@@ -386,6 +329,25 @@ a.row:focus-visible {
   font-weight: 500;
 }
 
+/* Alles auf einer Seite: das Bild wird so weit in der Höhe begrenzt, dass Kopf,
+   Titel, Bild und Namen ohne Scrollen ins Fenster passen. Abgezogen werden der
+   Kopf, die Abstände oben und unten, die Titelzeile, der Abstand darunter, die
+   fünf Namen und der Rahmen. Gilt nur, solange Text und Bild nebeneinander stehen. */
+@media (min-width: 681px) {
+  .sheet-fit .sheet-figure img {
+    width: auto;
+    max-width: 100%;
+    max-height: max(
+      12rem,
+      calc(
+        100vh - 77px - clamp(28px, 4.5vw, 64px) - clamp(36px, 5vw, 64px)
+          - 1.22 * clamp(1.75rem, 3.3vw, 2.75rem) - clamp(1.1rem, 1.8vw, 1.6rem)
+          - 7.6 * clamp(1.0625rem, 1.4vw, 1.25rem) - 8px
+      )
+    );
+  }
+}
+
 /* Projekte als Karten: Adresse, Name, Kurzbeschrieb, Bild der Anwendung. */
 .card-grid {
   display: grid;
@@ -432,95 +394,9 @@ a.row:focus-visible {
   outline: none;
 }
 
-.sheet-action-line {
-  margin: clamp(1.2rem, 2vw, 1.75rem) 0 0;
-}
-
-.sheet a.sheet-action {
-  display: inline-block;
-  padding: 0.62em 0.95em 0.68em;
-  background: #000000;
-  color: #ffffff;
-  border: 1px solid #000000;
-  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
-  font-weight: 700;
-  line-height: 1.2;
-  text-decoration: none;
-}
-
-.sheet a.sheet-action:hover,
-.sheet a.sheet-action:focus-visible {
-  background: #ffffff;
-  color: #000000;
-}
-
-.sheet-section {
-  margin-top: clamp(2.5rem, 5vw, 4.25rem);
-}
-
-.sheet-heading {
-  margin: 0 0 0.6em;
-  font-size: clamp(1rem, 1.25vw, 1.125rem);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.sheet-notes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--edge);
-  margin-top: clamp(2.5rem, 5vw, 4.25rem);
-}
-
-.sheet-note {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2em;
-  padding-top: 0.6em;
-  border-top: 1px solid #000000;
-  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
-  font-weight: 500;
-}
-
-.sheet-note b {
-  font-weight: 700;
-}
-
-.sheet-note a {
-  width: fit-content;
-  text-underline-offset: 3px;
-}
-
-.sheet-note a:hover {
-  text-decoration-thickness: 2px;
-}
-
 /* ---------- Schmale Fenster ---------- */
 
 @media (max-width: 680px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 0.1em;
-  }
-
-  .row-title {
-    grid-column: 1;
-  }
-
-  .row-aside {
-    grid-column: 2;
-    grid-row: 1;
-    font-size: 0.875rem;
-  }
-
-  .row-text {
-    grid-column: 1 / -1;
-  }
-
-  .row-fact {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .sheet-split {
     grid-template-columns: minmax(0, 1fr);
   }

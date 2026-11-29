@@ -8,10 +8,8 @@ import assert from 'node:assert/strict';
 
 import {
   dotThreshold,
-  farthestCorner,
-  flipOrder,
   isOn,
-  patchNoise,
+  switchByLevel,
 } from '../projects/_landing/halftone.js';
 
 test('a dot is only ever on or off, never in between', () => {
@@ -38,66 +36,62 @@ test('at level 0 no dot is on and at level 1 every dot is on, whatever its thres
 
 // flipOrder({ distanceRatio, patch, random }): der Zeitpunkt 0..1, zu dem ein
 // Punkt im Seitenwechsel schaltet.
-test('no dot switches before the transition starts and all have switched when it ends', () => {
-  for (const distanceRatio of [0, 0.5, 1]) {
-    for (const patch of [0, 0.5, 1]) {
-      for (const random of [0, 0.5, 1]) {
-        const order = flipOrder({ distanceRatio, patch, random });
-        assert.ok(order > 0 && order < 1, `order ${order}`);
-        assert.equal(isOn(0, order), false);
-        assert.equal(isOn(1, order), true);
-      }
-    }
-  }
+// --- Seitenwechsel in der Logik der Welle: die Helligkeit entscheidet ---
+
+function run(values, count, options = {}) {
+  const switched = options.switched || new Uint8Array(values.length);
+  const fresh = switchByLevel({ values, switched, count, ...options });
+  return { fresh: [...fresh].sort((a, b) => a - b), switched: [...switched] };
+}
+
+test('the darkest dots switch first', () => {
+  const { fresh, switched } = run([0.9, 0.1, 0.5, 0.3], 2);
+  assert.deepEqual(fresh, [1, 3]);
+  assert.deepEqual(switched, [0, 1, 0, 1]);
 });
 
-test('chance decides more than distance: the transition is not a round wave', () => {
-  const nearUnlucky = flipOrder({ distanceRatio: 0, patch: 0.5, random: 1 });
-  const farLucky = flipOrder({ distanceRatio: 1, patch: 0.5, random: 0 });
-  assert.ok(farLucky < nearUnlucky, 'a lucky far dot switches before an unlucky near one');
+test('on the way back the brightest dots switch first', () => {
+  const { fresh } = run([0.9, 0.1, 0.5, 0.3], 2, { lowestFirst: false });
+  assert.deepEqual(fresh, [0, 2]);
 });
 
-test('with equal luck, dots nearer the click switch a little earlier', () => {
-  const near = flipOrder({ distanceRatio: 0.1, patch: 0.5, random: 0.5 });
-  const far = flipOrder({ distanceRatio: 0.9, patch: 0.5, random: 0.5 });
-  assert.ok(near < far);
+test('count is the total: dots that have switched stay switched and are not reported again', () => {
+  const switched = new Uint8Array([0, 1, 0, 0]);
+  const { fresh } = run([0.9, 0.1, 0.5, 0.3], 3, { switched });
+  assert.deepEqual(fresh, [2, 3]);
+  assert.deepEqual([...switched], [0, 1, 1, 1]);
 });
 
-test('dots in the same patch tend to switch together', () => {
-  const early = flipOrder({ distanceRatio: 0.5, patch: 0.1, random: 0.5 });
-  const late = flipOrder({ distanceRatio: 0.5, patch: 0.9, random: 0.5 });
-  assert.ok(early < late);
+test('a dot that has switched stays switched, also when the wave makes it bright again', () => {
+  const switched = new Uint8Array(4);
+  switchByLevel({ values: [0.9, 0.1, 0.5, 0.3], switched, count: 1 });
+  // Die Welle ist weitergezogen: Punkt 1 ist jetzt der hellste.
+  const fresh = switchByLevel({ values: [0.2, 1.0, 0.5, 0.3], switched, count: 2 });
+  assert.deepEqual([...fresh], [0]);
+  assert.deepEqual([...switched], [1, 1, 0, 0]);
 });
 
-test('patchNoise stays within 0..1 and is the same for the same place', () => {
-  for (let i = 0; i < 200; i += 1) {
-    const value = patchNoise(i * 37.3, i * 11.7, 5);
-    assert.ok(value >= 0 && value <= 1);
-  }
-  assert.equal(patchNoise(120, 340, 5), patchNoise(120, 340, 5));
+test('with count 0 nothing switches, with the full count everything does', () => {
+  assert.deepEqual(run([0.9, 0.1, 0.5], 0).fresh, []);
+  assert.deepEqual(run([0.9, 0.1, 0.5], 3).switched, [1, 1, 1]);
+  assert.deepEqual(run([0.9, 0.1, 0.5], 99).switched, [1, 1, 1]);
 });
 
-test('patchNoise changes slowly from dot to dot but differs across the page', () => {
-  let largestStep = 0;
-  let min = 1;
-  let max = 0;
-  for (let x = 0; x < 1440; x += 6) {
-    const here = patchNoise(x, 300, 5);
-    const next = patchNoise(x + 6, 300, 5);
-    largestStep = Math.max(largestStep, Math.abs(next - here));
-    min = Math.min(min, here);
-    max = Math.max(max, here);
-  }
-  assert.ok(largestStep < 0.1, `neighbouring dots differ by at most ${largestStep}`);
-  assert.ok(max - min > 0.4, 'the page has early and late patches');
+test('brightness beyond 0..1 counts as black or white', () => {
+  assert.deepEqual(run([1.7, -0.4, 0.5], 1).fresh, [1]);
+  assert.deepEqual(run([1.7, -0.4, 0.5], 1, { lowestFirst: false }).fresh, [0]);
 });
 
-test('a different seed gives different patches', () => {
-  assert.notEqual(patchNoise(120, 340, 5), patchNoise(120, 340, 6));
-});
-
-test('farthestCorner is the distance to the most distant corner of the canvas', () => {
-  assert.equal(farthestCorner(0, 0, 300, 400), 500);
-  assert.equal(farthestCorner(300, 400, 300, 400), 500);
-  assert.equal(farthestCorner(150, 200, 300, 400), 250);
+test('about the asked number of dots switches, also on a large raster', () => {
+  let seed = 3;
+  const values = Array.from({ length: 40000 }, () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  });
+  const switched = new Uint8Array(values.length);
+  const fresh = switchByLevel({ values, switched, count: 10000 });
+  assert.ok(fresh.length >= 10000 && fresh.length < 10100, `${fresh.length} dots switched`);
+  const darkestLeft = Math.min(...values.filter((value, index) => switched[index] === 0));
+  const brightestGone = Math.max(...values.filter((value, index) => switched[index] === 1));
+  assert.ok(brightestGone <= darkestLeft + 1 / 2048, 'the switched dots are the darkest ones');
 });

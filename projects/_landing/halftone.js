@@ -1,17 +1,13 @@
 /**
- * Zweck: Übergang vom Punktraster zum weissen Blatt (und zurück).
- * Die Punkte schalten einer nach dem anderen auf Weiss, bis die Fläche Papier
- * ist. Ein Punkt ist immer ganz an oder ganz aus, nie dazwischen. Die
- * Reihenfolge ist vor allem Zufall, dazu unregelmässige Flecken und nur leicht
- * die Nähe zum Klickpunkt. Nur Berechnung, kein Canvas.
+ * Zweck: Schalten der Rasterpunkte. Ein Punkt ist immer ganz an oder ganz aus,
+ * nie dazwischen. Das gilt für die Mausspur (Schwelle je Punkt) und für den
+ * Übergang vom Punktraster zum weissen Blatt und zurück: dort entscheidet die
+ * Helligkeit, welche Punkte als nächste schalten, also die Welle im Hintergrund.
+ * Nur Berechnung, kein Canvas.
  */
 
-// Anteile an der Reihenfolge: Zufall je Punkt, Flecken, Abstand vom Klickpunkt.
-const WEIGHT_RANDOM = 0.5;
-const WEIGHT_PATCH = 0.35;
-const WEIGHT_DISTANCE = 0.15;
-// Grösse der Flecken in Pixeln.
-const PATCH_SIZE = 150;
+// Feinheit, mit der die Helligkeit beim Seitenwechsel verglichen wird.
+const LEVELS = 4096;
 
 function clamp01(value) {
   return Math.min(1, Math.max(0, value));
@@ -29,44 +25,48 @@ export function isOn(level, threshold) {
 }
 
 /**
- * Zeitpunkt (echt zwischen 0 und 1), zu dem ein Punkt im Seitenwechsel schaltet.
- * distanceRatio: Abstand vom Klickpunkt, 0..1 der Strecke zur fernsten Ecke;
- * patch: Wert des Flecks, in dem der Punkt liegt (patchNoise); random: Zufall.
+ * Seitenwechsel in der Logik der Welle: schaltet weitere Punkte, bis insgesamt
+ * count Punkte geschaltet sind. Es kommen die dunkelsten zuerst (lowestFirst)
+ * oder die hellsten; values ist die Helligkeit je Punkt (0..1), wie sie die
+ * Welle gerade hinterlassen hat. switched (Uint8Array, 1 = geschaltet) wird
+ * nachgeführt: ein geschalteter Punkt bleibt es, auch wenn die Welle ihn danach
+ * wieder heller oder dunkler macht. Punkte fast gleicher Helligkeit schalten
+ * zusammen, deshalb können es etwas mehr als count werden.
+ * Gibt die Indizes der neu geschalteten Punkte zurück.
  */
-export function flipOrder({ distanceRatio, patch, random }) {
-  const mixed =
-    WEIGHT_RANDOM * clamp01(random) +
-    WEIGHT_PATCH * clamp01(patch) +
-    WEIGHT_DISTANCE * clamp01(distanceRatio);
-  return 0.02 + 0.96 * mixed;
-}
+export function switchByLevel({ values, switched, count, lowestFirst = true }) {
+  const total = values.length;
+  let done = 0;
+  const histogram = new Uint32Array(LEVELS);
+  const levels = new Uint16Array(total);
+  for (let index = 0; index < total; index += 1) {
+    if (switched[index] === 1) {
+      done += 1;
+      continue;
+    }
+    const value = clamp01(values[index]);
+    const level = Math.min(LEVELS - 1, Math.floor((lowestFirst ? value : 1 - value) * LEVELS));
+    levels[index] = level;
+    histogram[level] += 1;
+  }
 
-function hash(ix, iy, seed) {
-  const s = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453123;
-  return s - Math.floor(s);
-}
-
-function smooth(t) {
-  return t * t * (3 - 2 * t);
-}
-
-// Weiches Rauschen 0..1 über der Fläche: unregelmässige Flecken, die von Punkt
-// zu Punkt nur wenig ändern. seed wählt ein anderes Muster.
-export function patchNoise(x, y, seed = 0) {
-  const fx = x / PATCH_SIZE;
-  const fy = y / PATCH_SIZE;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const tx = smooth(fx - x0);
-  const ty = smooth(fy - y0);
-  const top = hash(x0, y0, seed) + (hash(x0 + 1, y0, seed) - hash(x0, y0, seed)) * tx;
-  const bottom = hash(x0, y0 + 1, seed) + (hash(x0 + 1, y0 + 1, seed) - hash(x0, y0 + 1, seed)) * tx;
-  return clamp01(top + (bottom - top) * ty);
-}
-
-// Abstand vom Punkt (x, y) zur fernsten Ecke der Fläche.
-export function farthestCorner(x, y, width, height) {
-  const dx = Math.max(x, width - x);
-  const dy = Math.max(y, height - y);
-  return Math.hypot(dx, dy);
+  const wanted = Math.min(total, count) - done;
+  const fresh = [];
+  if (wanted <= 0) {
+    return fresh;
+  }
+  // Tiefste Stufe, mit der genügend Punkte zusammenkommen.
+  let cutoff = 0;
+  let reached = histogram[0];
+  while (reached < wanted && cutoff < LEVELS - 1) {
+    cutoff += 1;
+    reached += histogram[cutoff];
+  }
+  for (let index = 0; index < total; index += 1) {
+    if (switched[index] !== 1 && levels[index] <= cutoff) {
+      switched[index] = 1;
+      fresh.push(index);
+    }
+  }
+  return fresh;
 }

@@ -19,7 +19,6 @@ export const projectRegistry = [
     summary: 'Schweizer Baurecht pro Parzelle',
     domain: 'baurechtbrowser.ch',
     preview: 'preview.webp',
-    loader: () => import('./baurechtbrowser/index.js'),
   },
   {
     id: 'projekte',
@@ -38,7 +37,6 @@ export const projectRegistry = [
     summary: 'Klimaschutz pro Gebäude',
     domain: 'sanierungsradar.ch',
     preview: 'preview.webp',
-    loader: () => import('./sanierungsradar/index.js'),
   },
   {
     id: 'ueber-uns',
