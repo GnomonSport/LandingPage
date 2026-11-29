@@ -46,7 +46,8 @@ function createSection(heading) {
  * Baut ein Blatt und hängt es in appRoot ein. Gibt eine Funktion zum Entfernen zurück.
  *
  * name:      Name über der Aussage (Projekt oder Firma)
- * statement: { before, marked, after } – die Aussage; marked ist mit Neon angestrichen
+ * statement: { before, marked, after } – die Aussage; alle Teile optional,
+ *            marked ist mit Neon angestrichen
  * lead:      Absätze unter der Aussage
  * action:    { label, href } – Knopf zur Anwendung (optional)
  * facts:     { heading, items: [{ label, text }] } – Liste mit Linien (optional)
@@ -83,12 +84,21 @@ export function mountSheet({
   body.appendChild(element('p', 'sheet-name', name));
 
   const title = element('h1', 'sheet-statement');
+  const parts = [];
   if (statement.before) {
-    title.appendChild(document.createTextNode(`${statement.before} `));
+    parts.push(document.createTextNode(statement.before));
   }
-  title.appendChild(element('mark', '', statement.marked));
+  if (statement.marked) {
+    parts.push(element('mark', '', statement.marked));
+  }
   if (statement.after) {
-    title.appendChild(document.createTextNode(` ${statement.after}`));
+    parts.push(document.createTextNode(statement.after));
+  }
+  for (let i = 0; i < parts.length; i += 1) {
+    if (i > 0) {
+      title.appendChild(document.createTextNode(' '));
+    }
+    title.appendChild(parts[i]);
   }
   body.appendChild(title);
 

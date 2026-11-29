@@ -121,10 +121,6 @@ mark {
   pointer-events: auto;
 }
 
-#site-info mark {
-  margin: 0;
-}
-
 /* Weisse Schrift auf dem Raster steht auf Schwarz, sonst ist sie nicht lesbar. */
 .on-black {
   background: #000000;

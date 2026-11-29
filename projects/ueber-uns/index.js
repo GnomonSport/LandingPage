@@ -42,7 +42,7 @@ export function mount({ appRoot, project, projectLinks = [], landingHref = '#/' 
     appRoot,
     landingHref,
     name: 'Gnomon Practice',
-    statement: { before: 'Digitale Werkzeuge für', marked: 'Planung, Bau und Immobilien' },
+    statement: { before: 'Digitale Werkzeuge für den Service public' },
     lead: [
       'Wir entwickeln, bauen und betreiben digitale Werkzeuge, Methoden und Dienstleistungen für private und öffentliche Auftraggeber.',
     ],
