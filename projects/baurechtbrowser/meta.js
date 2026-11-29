@@ -9,4 +9,5 @@ export default {
   title: 'Baurechtbrowser',
   summary: 'Schweizer Baurecht pro Parzelle',
   domain: 'baurechtbrowser.ch',
+  preview: 'preview.webp',
 };

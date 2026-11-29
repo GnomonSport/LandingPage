@@ -84,3 +84,13 @@ test('a project without the optional fields gets none of them', async () => {
   assert.equal('domain' in registry[1], false);
   assert.equal('kind' in registry[1], false);
 });
+
+test('the file name of a preview picture is carried over when a project defines one', async () => {
+  const { registry } = await syncRegistry({
+    _landing: LANDING,
+    alpha: ["route: 'alpha'", 'isLanding: false', "title: 'Alpha'", "preview: 'preview.webp'"],
+    beta: ["route: 'beta'", 'isLanding: false', "title: 'Beta'"],
+  });
+  assert.equal(registry[1].preview, 'preview.webp');
+  assert.equal('preview' in registry[2], false);
+});

@@ -79,6 +79,8 @@ function createProjectRouter(registry) {
       summary: project.summary || '',
       domain: project.domain || '',
       kind: project.kind || 'project',
+      // Vorschaubild der Anwendung (liegt im Projektordner), falls vorhanden.
+      preview: project.preview ? `./projects/${project.id}/${project.preview}` : '',
       href: getProjectHref(project),
     }));
 

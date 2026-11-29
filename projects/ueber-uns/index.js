@@ -1,57 +1,37 @@
 /**
  * Zweck: Seite «Über uns».
- * Der Gesellschaftszweck in kurzer Form, als weisses Blatt.
+ * Inhalt wie die Folie «Gnomon Practice» der Präsentation: wer wir sind, was wir
+ * tun, das Bild des Teams und die Namen.
  */
 
-import { mountSheet, projectRows } from '../../page.js';
+import { mountSheet } from '../../page.js';
 
-const CONTACT_MAIL = 'info@gnomonpractice.com';
-
-// Was die Gesellschaft tut, aus dem Zweckartikel zusammengefasst.
-const ACTIVITIES = [
-  {
-    label: 'Recht und Raum',
-    text: 'Anwendungen für Bau- und Zonenrecht, Raumplanung und Baubewilligungen. Wir bereiten rechtliche und räumliche Informationen so auf, dass man mit ihnen arbeiten kann.',
-  },
-  {
-    label: 'Gebäude und Parzellen',
-    text: 'Plattformen und Analysen zu Immobilien-, Gebäude- und Katasterdaten.',
-  },
-  {
-    label: 'Im Auftrag',
-    text: 'Software, Datenanalysen, Automatisierungen und Beratung für die Immobilienwirtschaft und die öffentliche Planung.',
-  },
-  {
-    label: 'Eigene Entwicklung',
-    text: 'Wir entwickeln und lizenzieren eigene Software, Datenmodelle und Verfahren.',
-  },
-  {
-    label: 'Forschung',
-    text: 'Experimente und Weiterentwicklungen, auch zusammen mit Hochschulen und weiteren Partnern.',
-  },
-  {
-    label: 'Beteiligung',
-    text: 'Wir beteiligen uns an Unternehmen und Projekten und teilen Wissen, Ressourcen und Infrastruktur.',
-  },
+const TEAM = [
+  'Jan Bauer, MSc ETH Arch',
+  'Thomas van Ditzhuyzen, lic. iur. Uni Basel',
+  'Leo Graf, MSc ETH Arch',
+  'Philipp Ladner, MSc. WUR EnvScience',
+  'Jonas Schafer, MSc ETH Arch',
 ];
 
 let cleanup = null;
 
-export function mount({ appRoot, projectLinks = [], landingHref = '#/' }) {
+export function mount({ appRoot, landingHref = '#/' }) {
   cleanup = mountSheet({
     appRoot,
     landingHref,
-    name: 'Gnomon Practice',
-    statement: { before: 'Civic Tech' },
+    statement: { marked: 'Gnomon Practice' },
     lead: [
-      'Wir entwickeln, bauen und betreiben digitale Werkzeuge, Methoden und Dienstleistungen für private und öffentliche Auftraggeber.',
+      'Wir sind eine GmbH aus Zürich: drei Architekten, ein Jurist und ein Umweltdatenwissenschaftler.',
+      'Wir entwickeln digitale Werkzeuge für Planung, Bau, Immobilien und Energie, für private und öffentliche Auftraggeber, mit Fokus auf praktischen Nutzen, öffentlichen Mehrwert und langfristige Relevanz.',
     ],
-    facts: { heading: 'Was wir tun', items: ACTIVITIES },
-    links: { heading: 'Projekte', items: projectRows(projectLinks) },
-    notes: [
-      { label: 'Sitz', lines: [{ text: 'Zürich, Schweiz' }] },
-      { label: 'Kontakt', lines: [{ text: CONTACT_MAIL, href: `mailto:${CONTACT_MAIL}` }] },
-    ],
+    figure: {
+      image: './projects/ueber-uns/team.jpg',
+      alt: 'Das Team von Gnomon Practice',
+      width: 1002,
+      height: 661,
+      lines: TEAM,
+    },
   });
 }
 

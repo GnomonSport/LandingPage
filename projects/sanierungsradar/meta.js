@@ -9,4 +9,5 @@ export default {
   title: 'Sanierungsradar',
   summary: 'Klimaschutz pro Gebäude',
   domain: 'sanierungsradar.ch',
+  preview: 'preview.webp',
 };

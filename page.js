@@ -35,6 +35,32 @@ export function createLinkRow({ title, summary = '', aside = '', href, external 
   return row;
 }
 
+/**
+ * Karte eines Projekts als Link, wie in der Präsentation: Adresse, Name,
+ * Kurzbeschrieb und darunter ein Bild der Anwendung.
+ */
+function createCard({ title, summary = '', aside = '', href, image = '', imageAlt = '' }) {
+  const card = element('a', 'card');
+  card.href = href;
+  if (aside) {
+    card.appendChild(element('span', 'card-aside', aside));
+  }
+  card.appendChild(element('b', 'card-title', title));
+  if (summary) {
+    card.appendChild(element('span', 'card-text', summary));
+  }
+  if (image) {
+    const shot = element('img', 'card-shot');
+    shot.src = image;
+    shot.alt = imageAlt;
+    shot.width = 1440;
+    shot.height = 900;
+    shot.decoding = 'async';
+    card.appendChild(shot);
+  }
+  return card;
+}
+
 // Abschnitt des Blatts; ohne heading steht die Liste direkt unter der Aussage.
 function createSection(heading) {
   const section = element('section', 'sheet-section');
@@ -47,10 +73,14 @@ function createSection(heading) {
 /**
  * Baut ein Blatt und hängt es in appRoot ein. Gibt eine Funktion zum Entfernen zurück.
  *
- * name:      Name über der Aussage (Projekt oder Firma)
+ * name:      Name über der Aussage (Projekt oder Firma; optional)
  * statement: { before, marked, after } – die Aussage; alle Teile optional,
  *            marked ist mit Neon angestrichen
  * lead:      Absätze unter der Aussage
+ * figure:    { image, alt, lines } – Bild mit Neonrahmen neben den Absätzen,
+ *            darunter Zeilen, z. B. die Namen der Abgebildeten (optional)
+ * cards:     { label, items: [{ title, summary, aside, href, image, imageAlt }] } –
+ *            Projekte als Karten mit Bild (optional)
  * action:    { label, href } – Knopf zur Anwendung (optional)
  * facts:     { heading, items: [{ label, text }] } – Liste mit Linien (optional)
  * links:     { heading, label, items: [{ title, summary, aside, href }] } – Zeilen zu
@@ -63,6 +93,8 @@ export function mountSheet({
   name,
   statement,
   lead = [],
+  figure = null,
+  cards = null,
   action = null,
   facts = null,
   links = null,
@@ -84,7 +116,9 @@ export function mountSheet({
   sheet.appendChild(head);
 
   const body = element('div', 'sheet-body');
-  body.appendChild(element('p', 'sheet-name', name));
+  if (name) {
+    body.appendChild(element('p', 'sheet-name', name));
+  }
 
   const title = element('h1', 'sheet-statement');
   const parts = [];
@@ -105,12 +139,45 @@ export function mountSheet({
   }
   body.appendChild(title);
 
+  // Absätze, daneben (falls vorhanden) das Bild.
+  const intro = figure ? element('div', 'sheet-split') : body;
   if (lead.length > 0) {
     const leadBlock = element('div', 'sheet-lead');
     for (let i = 0; i < lead.length; i += 1) {
       leadBlock.appendChild(element('p', '', lead[i]));
     }
-    body.appendChild(leadBlock);
+    intro.appendChild(leadBlock);
+  }
+  if (figure) {
+    const figureBlock = element('figure', 'sheet-figure');
+    const picture = element('img');
+    picture.src = figure.image;
+    picture.alt = figure.alt || '';
+    if (figure.width && figure.height) {
+      picture.width = figure.width;
+      picture.height = figure.height;
+    }
+    figureBlock.appendChild(picture);
+    if (figure.lines && figure.lines.length > 0) {
+      const caption = element('figcaption');
+      const list = element('ul', 'sheet-people');
+      for (let i = 0; i < figure.lines.length; i += 1) {
+        list.appendChild(element('li', '', figure.lines[i]));
+      }
+      caption.appendChild(list);
+      figureBlock.appendChild(caption);
+    }
+    intro.appendChild(figureBlock);
+    body.appendChild(intro);
+  }
+
+  if (cards && cards.items.length > 0) {
+    const grid = element('nav', 'card-grid');
+    grid.setAttribute('aria-label', cards.label || '');
+    for (let i = 0; i < cards.items.length; i += 1) {
+      grid.appendChild(createCard(cards.items[i]));
+    }
+    body.appendChild(grid);
   }
 
   if (action) {
@@ -189,7 +256,13 @@ export function otherPages(projectLinks, currentProject) {
   return projectLinks.filter((link) => link.id !== currentProject.id).map(toRow);
 }
 
-// Nur die Projekte als Zeilen (ohne Seiten wie «Über uns»).
-export function projectRows(projectLinks) {
-  return projectLinks.filter((link) => link.kind !== 'page').map(toRow);
+// Nur die Projekte (ohne Seiten wie «Über uns») als Karten mit Bild der Anwendung.
+export function projectCards(projectLinks) {
+  return projectLinks
+    .filter((link) => link.kind !== 'page')
+    .map((link) => ({
+      ...toRow(link),
+      image: link.preview || '',
+      imageAlt: link.domain ? `Ansicht von ${link.domain}` : `Ansicht von ${link.title}`,
+    }));
 }

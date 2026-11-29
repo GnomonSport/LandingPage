@@ -352,6 +352,86 @@ a.row:focus-visible {
   margin-bottom: 0;
 }
 
+/* Absätze links, Bild rechts (wie die Folie «Gnomon Practice» der Präsentation). */
+.sheet-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+  align-items: start;
+  margin-top: clamp(1.1rem, 1.8vw, 1.6rem);
+}
+
+.sheet-split .sheet-lead {
+  margin-top: 0;
+}
+
+.sheet-figure {
+  margin: 0;
+  max-width: 56rem;
+}
+
+.sheet-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 3px solid var(--brand-green);
+}
+
+.sheet-people {
+  margin: 0.8em 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+/* Projekte als Karten: Adresse, Name, Kurzbeschrieb, Bild der Anwendung. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: clamp(1.75rem, 3vw, 2.5rem) var(--edge);
+  margin-top: clamp(2rem, 4vw, 3.25rem);
+}
+
+.sheet a.card {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.6em;
+  border-top: 1px solid #000000;
+  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
+  line-height: 1.28;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.card-title {
+  font-size: clamp(1.25rem, 1.9vw, 1.625rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.card-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.9em;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: left top;
+  outline: 1px solid #999999;
+}
+
+/* Die Karte unter dem Zeiger: Neonrahmen um das Bild, wie in der Präsentation. */
+.sheet a.card:hover .card-shot,
+.sheet a.card:focus-visible .card-shot {
+  outline: 3px solid var(--brand-green);
+}
+
+.sheet a.card:focus-visible {
+  outline: none;
+}
+
 .sheet-action-line {
   margin: clamp(1.2rem, 2vw, 1.75rem) 0 0;
 }
@@ -438,6 +518,10 @@ a.row:focus-visible {
   }
 
   .row-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sheet-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
