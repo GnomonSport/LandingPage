@@ -25,7 +25,7 @@ export function mount({ appRoot, landingHref = '#/' }) {
     fit: true,
     lead: [
       'Wir sind eine GmbH aus Zürich: drei Architekten, ein Jurist und ein Umweltdatenwissenschaftler.',
-      'Wir entwickeln digitale Werkzeuge für Planung, Bau, Immobilien und Energie, für private und öffentliche Auftraggeber, mit Fokus auf praktischen Nutzen, öffentlichen Mehrwert und langfristige Relevanz.',
+      'Wir entwickeln digitale Werkzeuge für Planung, Bau, Immobilien und Umwelt, für private und öffentliche Auftraggeber, mit Fokus auf praktischen Nutzen, öffentlichen Mehrwert und langfristige Relevanz.',
     ],
     figure: {
       image: './projects/ueber-uns/team.jpg',
