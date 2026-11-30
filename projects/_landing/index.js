@@ -9,7 +9,7 @@
 
 import { createToggleButton } from '../../lib.js';
 import { createRasterController } from './controller.js';
-import { parseHexColor } from './glow.js';
+import { canvasPoint, parseHexColor } from './glow.js';
 
 const RASTER_PIXEL_SIZE = 6;
 // Reihenfolge der Knöpfe unten (Ordnernamen der Seiten); weitere Seiten folgen dahinter.
@@ -173,8 +173,14 @@ export function mount({ appRoot, projectLinks = [], entering = false }) {
 
   const canvas = document.createElement('canvas');
   canvas.style.display = 'block';
-  canvas.style.width = '100vw';
-  canvas.style.height = '100vh';
+  // So gross wie #app, also der sichtbare Bereich. Nicht 100vh: auf dem Telefon
+  // reicht das hinter die Adressleiste, das Raster würde in der Höhe gestreckt.
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  // Ein Finger, der über das Raster fährt, zieht eine Spur, statt die Seite zu
+  // schieben (sonst bricht der Browser die Bewegung nach wenigen Pixeln ab).
+  // Zoomen mit zwei Fingern bleibt möglich.
+  canvas.style.touchAction = 'pinch-zoom';
   canvas.setAttribute('aria-hidden', 'true');
   appRoot.appendChild(canvas);
 
@@ -189,9 +195,12 @@ export function mount({ appRoot, projectLinks = [], entering = false }) {
   window.addEventListener('resize', rasterController.resize);
 
   // Mausspur: Punkte auf dem Weg des Zeigers werden grün und klingen danach ab.
+  function toRaster(clientX, clientY) {
+    return canvasPoint(canvas.getBoundingClientRect(), canvas.width, canvas.height, clientX, clientY);
+  }
   function handlePointerAt(event) {
-    const rect = canvas.getBoundingClientRect();
-    rasterController.setPointer(event.clientX - rect.left, event.clientY - rect.top);
+    const point = toRaster(event.clientX, event.clientY);
+    rasterController.setPointer(point.x, point.y);
   }
   function handlePointerGone() {
     rasterController.clearPointer();
@@ -212,13 +221,9 @@ export function mount({ appRoot, projectLinks = [], entering = false }) {
     }
     function handleEnter() {
       const box = element.getBoundingClientRect();
-      const rect = canvas.getBoundingClientRect();
-      setMark({
-        left: box.left - rect.left,
-        top: box.top - rect.top,
-        right: box.right - rect.left,
-        bottom: box.bottom - rect.top,
-      });
+      const from = toRaster(box.left, box.top);
+      const to = toRaster(box.right, box.bottom);
+      setMark({ left: from.x, top: from.y, right: to.x, bottom: to.y });
     }
     function handleLeave() {
       setMark(null);

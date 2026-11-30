@@ -590,8 +590,10 @@ export function createRasterController({
   }
 
   function resize() {
-    width = window.innerWidth;
-    height = window.innerHeight;
+    // Gezeichnet wird in der Grösse, in der das Canvas auf der Seite steht. Die
+    // Fenstergrösse dient nur als Ersatz, solange es noch nicht eingehängt ist.
+    width = canvas.clientWidth || window.innerWidth;
+    height = canvas.clientHeight || window.innerHeight;
     canvas.width = width;
     canvas.height = height;
     buildPixelField();

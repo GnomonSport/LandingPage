@@ -113,6 +113,21 @@ export function parseHexColor(value) {
 }
 
 /**
+ * Position im Fenster (clientX, clientY) als Position im gezeichneten Raster.
+ * rect ist das Rechteck, in dem das Canvas auf der Seite steht; canvasWidth und
+ * canvasHeight sind die Grösse, in der es gezeichnet ist. Stehen beide nicht im
+ * gleichen Massstab, liegt die Spur sonst neben dem Finger.
+ */
+export function canvasPoint(rect, canvasWidth, canvasHeight, clientX, clientY) {
+  const scaleX = rect.width > 0 ? canvasWidth / rect.width : 1;
+  const scaleY = rect.height > 0 ? canvasHeight / rect.height : 1;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top) * scaleY,
+  };
+}
+
+/**
  * Leuchtfeld über einem Raster aus cols x rows Punkten im Abstand cell.
  * Punkt (c, r) liegt bei (c * cell, r * cell) und hat den Index r * cols + c.
  * Der Zeiger hinterlässt eine Spur wie ein Kondensstreifen: genau einen Punkt

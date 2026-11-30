@@ -10,7 +10,9 @@
   --font-scale-factor: 0;
 
   --title-base: 6vw;
-  --title-min: 2rem;
+  /* Kleinster Schriftzug: auf dem Telefon wächst er mit der Breite (12vw), damit
+     er das schmale Fenster füllt; ab etwa 400px Breite sind es 3rem. */
+  --title-min: clamp(2rem, 12vw, 3rem);
   --title-max: 4rem;
   --title-size: clamp(
     var(--title-min),
@@ -89,6 +91,8 @@ mark {
   max-width: calc(100vw - 2 * var(--edge));
   text-align: center;
   pointer-events: auto;
+  /* Wie das Raster darunter: ein Finger zieht eine Spur, statt die Seite zu schieben. */
+  touch-action: pinch-zoom;
   z-index: 10;
 }
 

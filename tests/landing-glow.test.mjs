@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  canvasPoint,
   createGlowField,
   haloPlan,
   dotColor,
@@ -459,4 +460,29 @@ test('an underline wider than the raster only holds dots that exist', () => {
 
 test('without a rectangle there is no underline', () => {
   assert.deepEqual(underlinePlan({ cols: 20, rows: 20, cell: 6, rect: null }), []);
+});
+
+// Rechteck, in dem das Canvas auf der Seite steht (CSS-Pixel).
+function shown(width, height, left = 0, top = 0) {
+  return { left, top, width, height };
+}
+
+test('a canvas shown at its own size maps a touch to the same position', () => {
+  assert.deepEqual(canvasPoint(shown(390, 731), 390, 731, 100, 600), { x: 100, y: 600 });
+});
+
+test('a canvas shown taller than it is drawn maps a touch back into the drawing', () => {
+  // Telefon: gezeichnet 390 x 731, gezeigt 390 x 844 (Höhe hinter der Adressleiste).
+  const point = canvasPoint(shown(390, 844), 390, 731, 195, 844);
+  assert.equal(point.x, 195);
+  assert.equal(point.y, 731);
+  assert.equal(canvasPoint(shown(390, 844), 390, 731, 195, 422).y, 365.5);
+});
+
+test('a canvas that does not start at the window corner is offset first', () => {
+  assert.deepEqual(canvasPoint(shown(200, 100, 50, 20), 400, 200, 150, 70), { x: 200, y: 100 });
+});
+
+test('a canvas without size maps to itself instead of dividing by zero', () => {
+  assert.deepEqual(canvasPoint(shown(0, 0), 390, 731, 10, 20), { x: 10, y: 20 });
 });
