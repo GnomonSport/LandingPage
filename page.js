@@ -20,7 +20,7 @@ function element(tag, className, text) {
 }
 
 /**
- * Karte eines Projekts als Link, wie in der Präsentation: Adresse, Name,
+ * Karte eines Projekts als Link: Überschrift (die Adresse des Projekts),
  * Kurzbeschrieb und darunter ein Bild der Anwendung. external: der Link führt
  * auf eine andere Website und öffnet in einem neuen Tab.
  */
@@ -181,13 +181,15 @@ export function otherPages(projectLinks, currentId) {
 }
 
 // Nur die Projekte (ohne Seiten wie «Über uns») als Karten mit Bild der Anwendung.
+// Überschrift der Karte ist die Adresse des Projekts; sein Name steht nur dort,
+// wo es keine Adresse gibt.
 export function projectCards(projectLinks) {
   return projectLinks
     .filter((link) => link.kind !== 'page')
     .map((link) => ({
-      title: link.title,
+      title: link.domain || link.title,
       summary: link.summary || '',
-      aside: link.domain || '',
+      aside: '',
       href: link.href,
       external: link.external === true,
       image: link.preview || '',

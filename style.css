@@ -380,7 +380,7 @@ mark {
   }
 }
 
-/* Projekte als Karten: Adresse, Name, Kurzbeschrieb, Bild der Anwendung. */
+/* Projekte als Karten: Adresse, Kurzbeschrieb, Bild der Anwendung. */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
@@ -391,8 +391,6 @@ mark {
 .sheet a.card {
   display: flex;
   flex-direction: column;
-  padding-top: 0.6em;
-  border-top: 1px solid #000000;
   font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
   line-height: 1.28;
   font-weight: 500;

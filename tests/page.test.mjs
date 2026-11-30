@@ -32,3 +32,22 @@ test('without a current page all pages are listed, without links none', () => {
   assert.deepEqual(otherPages(LINKS, undefined).map((page) => page.title), ['Projekte', 'Über uns']);
   assert.deepEqual(otherPages([], 'projekte'), []);
 });
+
+test('a project card is headed by the address of the project, not by its name', async () => {
+  const { projectCards } = await import('../page.js');
+  const cards = projectCards([
+    { id: 'baurechtbrowser', title: 'Baurechtbrowser', summary: 'Schweizer Baurecht pro Parzelle', domain: 'baurechtbrowser.ch', kind: 'project', href: 'https://baurechtbrowser.ch', external: true, preview: './projects/baurechtbrowser/preview.webp' },
+  ]);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].title, 'baurechtbrowser.ch');
+  assert.equal(cards[0].aside, '');
+  assert.equal(cards[0].summary, 'Schweizer Baurecht pro Parzelle');
+  assert.equal(cards[0].imageAlt, 'Ansicht von baurechtbrowser.ch');
+});
+
+test('a project without an address keeps its name as the heading', async () => {
+  const { projectCards } = await import('../page.js');
+  const cards = projectCards([{ id: 'intern', title: 'Intern', kind: 'project', href: '#/intern' }]);
+  assert.equal(cards[0].title, 'Intern');
+  assert.equal(cards[0].imageAlt, 'Ansicht von Intern');
+});
