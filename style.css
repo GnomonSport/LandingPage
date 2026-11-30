@@ -258,7 +258,12 @@ mark {
   font-weight: 700;
 }
 
+/* Der Inhalt steht als Block in der Mitte des Fensters; in breiten Fenstern
+   bleibt links und rechts gleich viel Rand. Der Kopf reicht weiter über die
+   ganze Breite. */
 .sheet-body {
+  max-width: 64rem;
+  margin-inline: auto;
   padding: clamp(28px, 4.5vw, 64px) var(--edge) clamp(36px, 5vw, 64px);
   animation: sheet-in 0.7s ease-out both;
 }
@@ -342,8 +347,21 @@ mark {
 /* Alles auf einer Seite: das Bild wird so weit in der Höhe begrenzt, dass Kopf,
    Titel, Bild und Namen ohne Scrollen ins Fenster passen. Abgezogen werden der
    Kopf, die Abstände oben und unten, die Titelzeile, der Abstand darunter, die
-   fünf Namen und der Rahmen. Gilt nur, solange Text und Bild nebeneinander stehen. */
+   fünf Namen und der Rahmen. Gilt nur, solange Text und Bild nebeneinander stehen.
+   Titel, Text und Bild stehen dabei als ein Block in der Mitte des Fensters: der
+   Block ist so breit wie sein Inhalt (Textspalte und Bild in seiner begrenzten
+   Grösse), links und rechts bleibt gleich viel Rand. */
 @media (min-width: 681px) {
+  .sheet-fit .sheet-body {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  .sheet-fit .sheet-split {
+    grid-template-columns: minmax(0, 34rem) auto;
+  }
+
   .sheet-fit .sheet-figure img {
     width: auto;
     max-width: 100%;
