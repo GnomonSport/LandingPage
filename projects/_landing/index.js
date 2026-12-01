@@ -14,6 +14,10 @@ import { canvasPoint, parseHexColor } from './glow.js';
 const RASTER_PIXEL_SIZE = 6;
 // Reihenfolge der Knöpfe unten (Ordnernamen der Seiten); weitere Seiten folgen dahinter.
 const PAGE_ORDER = ['ueber-uns', 'projekte'];
+// Mausspur (grüne Punkte auf dem Weg des Zeigers): vorläufig ausgeschaltet.
+// Auf true setzen schaltet sie wieder ein. Der Hof um den Schriftzug und die
+// Unterstreichung der Zeile darunter hängen nicht davon ab.
+const MOUSE_TRAIL = false;
 // Solange das Raster gedeckt ist, sind Schriftzug und Bedienelemente ausgeblendet (style.css).
 const COVERED_CLASS = 'raster-covered';
 
@@ -194,7 +198,8 @@ export function mount({ appRoot, projectLinks = [], entering = false }) {
   rasterController.resize();
   window.addEventListener('resize', rasterController.resize);
 
-  // Mausspur: Punkte auf dem Weg des Zeigers werden grün und klingen danach ab.
+  // Mausspur: Punkte auf dem Weg des Zeigers werden grün und klingen danach ab
+  // (nur wenn MOUSE_TRAIL eingeschaltet ist).
   function toRaster(clientX, clientY) {
     return canvasPoint(canvas.getBoundingClientRect(), canvas.width, canvas.height, clientX, clientY);
   }
@@ -242,12 +247,14 @@ export function mount({ appRoot, projectLinks = [], entering = false }) {
   const unwatchTitle = watchHover(document.getElementById('site-title'), rasterController.setHalo);
   const unwatchInfo = watchHover(document.getElementById('site-info'), rasterController.setUnderline);
 
-  window.addEventListener('pointermove', handlePointerAt);
-  window.addEventListener('pointerdown', handlePointerAt);
-  window.addEventListener('pointerup', handlePointerUp);
-  window.addEventListener('pointercancel', handlePointerGone);
-  window.addEventListener('blur', handlePointerGone);
-  document.documentElement.addEventListener('pointerleave', handlePointerGone);
+  if (MOUSE_TRAIL) {
+    window.addEventListener('pointermove', handlePointerAt);
+    window.addEventListener('pointerdown', handlePointerAt);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerGone);
+    window.addEventListener('blur', handlePointerGone);
+    document.documentElement.addEventListener('pointerleave', handlePointerGone);
+  }
 
   // Oben: Start/Pause für den Wind, darunter die Regler (nur solange er läuft).
   const topBar = document.createElement('div');
